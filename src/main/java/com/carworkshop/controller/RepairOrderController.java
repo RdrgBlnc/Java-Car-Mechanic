@@ -10,6 +10,7 @@ import com.carworkshop.dto.response.RepairJobResponse;
 import com.carworkshop.dto.response.RepairOrderResponse;
 import com.carworkshop.dto.response.WorkLogResponse;
 import com.carworkshop.model.enums.RepairOrderStatus;
+import com.carworkshop.service.RecordLockService;
 import com.carworkshop.service.RepairOrderService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -119,5 +120,41 @@ public class RepairOrderController {
     @GetMapping("/{code}/work-logs")
     public List<WorkLogResponse> workLogs(@PathVariable String code) {
         return repairOrderService.getWorkLogs(code).stream().map(WorkLogResponse::from).toList();
+    }
+
+    // ---------- Locks (F8) ----------
+
+    @GetMapping("/{code}/lock")
+    public RecordLockService.LockStatus orderLock(@PathVariable String code) {
+        return repairOrderService.getOrderLock(code);
+    }
+
+    /** Start editing: takes (or renews) the 15-minute lock. 409 if someone else is editing. */
+    @PostMapping("/{code}/lock")
+    public RecordLockService.LockStatus lockOrder(@PathVariable String code) {
+        return repairOrderService.lockOrder(code);
+    }
+
+    /** Done editing: releases the lock (the holder, or an ADMIN to force it). */
+    @DeleteMapping("/{code}/lock")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unlockOrder(@PathVariable String code) {
+        repairOrderService.unlockOrder(code);
+    }
+
+    @GetMapping("/{code}/jobs/{jobId}/lock")
+    public RecordLockService.LockStatus jobLock(@PathVariable String code, @PathVariable Long jobId) {
+        return repairOrderService.getJobLock(code, jobId);
+    }
+
+    @PostMapping("/{code}/jobs/{jobId}/lock")
+    public RecordLockService.LockStatus lockJob(@PathVariable String code, @PathVariable Long jobId) {
+        return repairOrderService.lockJob(code, jobId);
+    }
+
+    @DeleteMapping("/{code}/jobs/{jobId}/lock")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unlockJob(@PathVariable String code, @PathVariable Long jobId) {
+        repairOrderService.unlockJob(code, jobId);
     }
 }

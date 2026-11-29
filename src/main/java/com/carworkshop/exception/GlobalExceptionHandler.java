@@ -4,6 +4,7 @@ import com.carworkshop.dto.response.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -40,6 +41,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ErrorResponse> handleConflict(ConflictException ex, HttpServletRequest request) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    /**
+     * Two users changed the same row at the same moment (JPA @Version, e.g. two users taking over
+     * the same expired lock). The second one gets a 409 and can simply try again.
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleConcurrentUpdate(OptimisticLockingFailureException ex,
+                                                                HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT,
+                "This record was changed by another user at the same time. Please reload it and try again.",
+                request);
     }
 
     @ExceptionHandler(BusinessRuleException.class)

@@ -5,6 +5,7 @@ import com.carworkshop.dto.request.RepairOrderRequest;
 import com.carworkshop.dto.request.WorkLogRequest;
 import com.carworkshop.exception.ActiveRepairOrderExistsException;
 import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.exception.RecordLockedException;
 import com.carworkshop.exception.RepairJobNotFoundException;
 import com.carworkshop.exception.UnauthorizedActionException;
 import com.carworkshop.model.AppUser;
@@ -68,6 +69,7 @@ class RepairOrderServiceTest {
     @Mock UserContext userContext;
     @Mock AppUserRepository appUserRepository;
     @Mock MechanicRepository mechanicRepository;
+    @Mock RecordLockService lockService;
 
     private RepairOrderService service;
     private Vehicle vehicle;
@@ -80,7 +82,7 @@ class RepairOrderServiceTest {
         AccessPolicy accessPolicy = new AccessPolicy(userContext, appUserRepository, mechanicRepository);
         service = new RepairOrderService(repairOrderRepository, repairJobRepository, workLogRepository,
                 vehicleService, mechanicService, appointmentService, auditService, accessPolicy,
-                TestData.fixedClock());
+                lockService, TestData.fixedClock());
 
         vehicle = TestData.vehicle(TestData.customer());
         order = TestData.repairOrder(vehicle);
@@ -314,5 +316,61 @@ class RepairOrderServiceTest {
         assertThatThrownBy(() -> service.changeStatus("RO-1001", RepairOrderStatus.QUOTED))
                 .isInstanceOf(UnauthorizedActionException.class);
         assertThat(order.getStatus()).isEqualTo(RepairOrderStatus.OPEN);
+    }
+
+    // ---------- Locking (F8) ----------
+
+    @Test
+    void editingTheOrderTakesTheOrderLockForTheCurrentUser() {
+        actAs("reception1");
+
+        service.changeStatus("RO-1001", RepairOrderStatus.QUOTED);
+
+        verify(lockService).acquireFor("RepairOrder", "RO-1001", "reception1");
+    }
+
+    @Test
+    void orderLockedByAnotherUserIsReadOnly() {
+        actAs("reception1");
+        when(lockService.acquireFor("RepairOrder", "RO-1001", "reception1"))
+                .thenThrow(new RecordLockedException("RO-1001", "reception2", NOW.plusMinutes(15)));
+
+        assertThatThrownBy(() -> service.changeStatus("RO-1001", RepairOrderStatus.QUOTED))
+                .isInstanceOf(RecordLockedException.class)
+                .hasMessageContaining("reception2");
+        assertThat(order.getStatus()).isEqualTo(RepairOrderStatus.OPEN);
+        verify(auditService, never()).recordStatusChange(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void completingAJobLocksTheJobNotTheOrder() {
+        orderInProgress();
+        TestData.logHours(order.getJobs().get(0), engineMechanic, "1");
+        actAs("engine1");
+
+        service.completeJob("RO-1001", 10L);
+
+        verify(lockService).acquireFor("RepairJob", "RO-1001/JOB-10", "engine1");
+        verify(lockService, never()).acquireFor(eq("RepairOrder"), any(), any());
+    }
+
+    @Test
+    void loggingHoursOnlyChecksTheJobLockWithoutTakingIt() {
+        orderInProgress();
+        actAs("engine1");
+
+        service.logHours("RO-1001", 10L, new WorkLogRequest(BigDecimal.ONE, null, null));
+
+        verify(lockService).requireNotLockedByOthers("RepairJob", "RO-1001/JOB-10", "engine1");
+        verify(lockService, never()).acquireFor(any(), any(), any());
+    }
+
+    @Test
+    void unauthorizedUserNeverTakesALock() {
+        actAs("finance1");
+
+        assertThatThrownBy(() -> service.changeStatus("RO-1001", RepairOrderStatus.QUOTED))
+                .isInstanceOf(UnauthorizedActionException.class);
+        verify(lockService, never()).acquireFor(any(), any(), any());
     }
 }

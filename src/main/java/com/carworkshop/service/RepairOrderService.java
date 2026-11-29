@@ -44,6 +44,11 @@ import java.util.Set;
  * Every change checks the current user through {@link AccessPolicy} and is written to the audit log.
  * The business rules themselves (specialty of assigned mechanics, when hours can be logged...)
  * live in the entities, so they hold whoever calls them.
+ *
+ * Locking (F8): editing the order itself (status, jobs list, mechanics) takes the lock on the order;
+ * editing one job (details, complete, re-open) takes the lock on that job. Logging hours only checks
+ * that nobody else is editing the job, so several mechanics can log hours on a shared job.
+ * Locks are taken after the permission check, so a user who may not edit never blocks a record.
  */
 @Service
 @Transactional
@@ -51,6 +56,10 @@ public class RepairOrderService {
 
     static final String ENTITY_TYPE = "RepairOrder";
     static final String JOB_ENTITY_TYPE = "RepairJob";
+
+    /** Lock record types (RecordLock.recordType). */
+    public static final String ORDER_LOCK = "RepairOrder";
+    public static final String JOB_LOCK = "RepairJob";
 
     /** Orders that still occupy the vehicle: a second one cannot be opened. */
     static final Set<RepairOrderStatus> ACTIVE_STATUSES = EnumSet.of(
@@ -69,12 +78,14 @@ public class RepairOrderService {
     private final AppointmentService appointmentService;
     private final AuditService auditService;
     private final AccessPolicy accessPolicy;
+    private final RecordLockService lockService;
     private final Clock clock;
 
     public RepairOrderService(RepairOrderRepository repairOrderRepository, RepairJobRepository repairJobRepository,
                               WorkLogRepository workLogRepository, VehicleService vehicleService,
                               MechanicService mechanicService, AppointmentService appointmentService,
-                              AuditService auditService, AccessPolicy accessPolicy, Clock clock) {
+                              AuditService auditService, AccessPolicy accessPolicy,
+                              RecordLockService lockService, Clock clock) {
         this.repairOrderRepository = repairOrderRepository;
         this.repairJobRepository = repairJobRepository;
         this.workLogRepository = workLogRepository;
@@ -83,6 +94,7 @@ public class RepairOrderService {
         this.appointmentService = appointmentService;
         this.auditService = auditService;
         this.accessPolicy = accessPolicy;
+        this.lockService = lockService;
         this.clock = clock;
     }
 
@@ -159,12 +171,13 @@ public class RepairOrderService {
         } else {
             accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);
         }
+        lockService.acquireFor(ORDER_LOCK, code, user.getUsername());
         return transition(order, target, user.getUsername());
     }
 
     /**
-     * For other services (quotes, invoices, payments): changes the status without the API role checks.
-     * The life-cycle rules of {@link RepairOrderStatus} still apply.
+     * For other services (quotes, invoices, payments): changes the status without the API role checks
+     * and without taking the lock. The life-cycle rules of {@link RepairOrderStatus} still apply.
      */
     public RepairOrder transition(RepairOrder order, RepairOrderStatus target, String performedBy) {
         RepairOrderStatus previous = order.getStatus();
@@ -179,6 +192,7 @@ public class RepairOrderService {
         RepairOrder order = getOrder(orderCode);
         RepairJob job = buildJob(request);
         AppUser user = accessPolicy.requireCanEditJob(job, UserRole.RECEPTIONIST, UserRole.ADMIN);
+        lockService.acquireFor(ORDER_LOCK, orderCode, user.getUsername());
         order.addJob(job);
         RepairJob saved = repairJobRepository.save(job);
         auditService.record(ENTITY_TYPE, orderCode, AuditAction.UPDATED, "jobs", null,
@@ -189,6 +203,7 @@ public class RepairOrderService {
     public RepairJob updateJob(String orderCode, Long jobId, RepairJobUpdateRequest request) {
         RepairJob job = getJob(orderCode, jobId);
         AppUser user = accessPolicy.requireCanEditJob(job, UserRole.ADMIN);
+        lockService.acquireFor(JOB_LOCK, jobRef(job), user.getUsername());
         String oldDescription = job.getDescription();
         BigDecimal oldEstimate = job.getEstimatedHours();
         job.updateDetails(request.description(), request.estimatedHours());
@@ -204,6 +219,7 @@ public class RepairOrderService {
         AppUser user = accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);
         RepairJob job = getJob(orderCode, jobId);
         Mechanic mechanic = mechanicService.getMechanic(mechanicCode);
+        lockService.acquireFor(ORDER_LOCK, orderCode, user.getUsername());
         job.assignMechanic(mechanic);
         auditService.record(JOB_ENTITY_TYPE, jobRef(job), AuditAction.UPDATED, "mechanics", null,
                 mechanic.getCode(), user.getUsername());
@@ -214,6 +230,7 @@ public class RepairOrderService {
         AppUser user = accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);
         RepairJob job = getJob(orderCode, jobId);
         Mechanic mechanic = mechanicService.getMechanic(mechanicCode);
+        lockService.acquireFor(ORDER_LOCK, orderCode, user.getUsername());
         job.unassignMechanic(mechanic);
         auditService.record(JOB_ENTITY_TYPE, jobRef(job), AuditAction.UPDATED, "mechanics",
                 mechanic.getCode(), null, user.getUsername());
@@ -223,6 +240,7 @@ public class RepairOrderService {
     public RepairJob completeJob(String orderCode, Long jobId) {
         RepairJob job = getJob(orderCode, jobId);
         AppUser user = accessPolicy.requireCanEditJob(job, UserRole.ADMIN);
+        lockService.acquireFor(JOB_LOCK, jobRef(job), user.getUsername());
         job.markCompleted();
         auditService.record(JOB_ENTITY_TYPE, jobRef(job), AuditAction.STATUS_CHANGED, "completed",
                 false, true, user.getUsername());
@@ -232,6 +250,7 @@ public class RepairOrderService {
     public RepairJob reopenJob(String orderCode, Long jobId) {
         RepairJob job = getJob(orderCode, jobId);
         AppUser user = accessPolicy.requireCanEditJob(job, UserRole.ADMIN);
+        lockService.acquireFor(JOB_LOCK, jobRef(job), user.getUsername());
         job.reopen();
         auditService.record(JOB_ENTITY_TYPE, jobRef(job), AuditAction.STATUS_CHANGED, "completed",
                 true, false, user.getUsername());
@@ -254,6 +273,7 @@ public class RepairOrderService {
         RepairJob job = getJob(orderCode, jobId);
         Mechanic mechanic = accessPolicy.requireCanWorkOn(job);
         String username = accessPolicy.currentUsername();
+        lockService.requireNotLockedByOthers(JOB_LOCK, jobRef(job), username);
         LocalDateTime now = now();
         LocalDate workDate = request.workDate() != null ? request.workDate() : now.toLocalDate();
 
@@ -268,6 +288,52 @@ public class RepairOrderService {
     public List<WorkLog> getWorkLogs(String orderCode) {
         getOrder(orderCode); // 404 if unknown
         return workLogRepository.findByJob_RepairOrder_CodeOrderByWorkDateAscIdAsc(orderCode);
+    }
+
+    // ---------- Locks (F8) ----------
+
+    /** Lock status of the order itself, for any user (read-only access is always allowed). */
+    @Transactional(readOnly = true)
+    public RecordLockService.LockStatus getOrderLock(String orderCode) {
+        getOrder(orderCode);
+        return lockService.getStatus(ORDER_LOCK, orderCode);
+    }
+
+    /** Takes the order lock explicitly ("start editing"). Same users who may edit the order. */
+    public RecordLockService.LockStatus lockOrder(String orderCode) {
+        RepairOrder order = getOrder(orderCode);
+        AppUser user = accessPolicy.requireCurrentUser();
+        if (user.hasRole(UserRole.MECHANIC)) {
+            Mechanic mechanic = accessPolicy.requireCurrentMechanic();
+            if (order.getJobs().stream().noneMatch(job -> job.isAssigned(mechanic))) {
+                throw new UnauthorizedActionException("Mechanic " + mechanic.getCode()
+                        + " is not assigned to repair order " + orderCode);
+            }
+        } else {
+            accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);
+        }
+        return lockService.acquire(ORDER_LOCK, orderCode);
+    }
+
+    public void unlockOrder(String orderCode) {
+        getOrder(orderCode);
+        lockService.release(ORDER_LOCK, orderCode);
+    }
+
+    @Transactional(readOnly = true)
+    public RecordLockService.LockStatus getJobLock(String orderCode, Long jobId) {
+        return lockService.getStatus(JOB_LOCK, jobRef(getJob(orderCode, jobId)));
+    }
+
+    /** Takes a job lock explicitly. Same users who may edit the job (B4 specialty rule). */
+    public RecordLockService.LockStatus lockJob(String orderCode, Long jobId) {
+        RepairJob job = getJob(orderCode, jobId);
+        accessPolicy.requireCanEditJob(job, UserRole.ADMIN);
+        return lockService.acquire(JOB_LOCK, jobRef(job));
+    }
+
+    public void unlockJob(String orderCode, Long jobId) {
+        lockService.release(JOB_LOCK, jobRef(getJob(orderCode, jobId)));
     }
 
     // ---------- Helpers ----------

@@ -27,6 +27,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -118,8 +119,22 @@ class RepairOrderFlowIntegrationTest {
                 .andExpect(jsonPath("$.hours").value(2.5));
 
         send("engine1", post(jobUrl + "/complete"), null).andExpect(status().isOk());
-        send("engine1", patch("/api/repair-orders/" + code + "/status"), "{\"status\": \"COMPLETED\"}")
+
+        // F8: reception1 edited the order last, so it still holds the order lock -> read-only for engine1
+        String completeOrder = "{\"status\": \"COMPLETED\"}";
+        send("engine1", patch("/api/repair-orders/" + code + "/status"), completeOrder)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(containsString("reception1")));
+        send("engine1", get("/api/repair-orders/" + code + "/lock"), null)
+                .andExpect(jsonPath("$.lockedBy").value("reception1"))
+                .andExpect(jsonPath("$.readOnly").value(true));
+
+        send("reception1", delete("/api/repair-orders/" + code + "/lock"), null)
+                .andExpect(status().isNoContent());
+        send("engine1", patch("/api/repair-orders/" + code + "/status"), completeOrder)
                 .andExpect(status().isOk());
+        send("engine1", get("/api/repair-orders/" + code + "/lock"), null)
+                .andExpect(jsonPath("$.heldByYou").value(true));
 
         mockMvc.perform(get("/api/repair-orders/" + code))
                 .andExpect(status().isOk())

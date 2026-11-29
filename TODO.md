@@ -43,7 +43,7 @@ This file is the shared implementation checklist for the remaining project work.
   - Return the existing `UnauthorizedActionException`/403 response for forbidden edits.
   - Cover both allowed and forbidden cases in tests.
 
-- [ ] **B5 – F8 Locking**
+- [x] **B5 – F8 Locking**
   - Implement `RecordLock` in a `@Transactional` service.
   - Enforce a 15-minute lock timeout.
   - Support acquire, release, expired-lock cleanup/override, and read-only access while another user owns the lock.
