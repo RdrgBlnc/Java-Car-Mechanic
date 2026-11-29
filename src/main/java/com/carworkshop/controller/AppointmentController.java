@@ -5,6 +5,7 @@ import com.carworkshop.dto.request.RescheduleRequest;
 import com.carworkshop.dto.response.AppointmentResponse;
 import com.carworkshop.model.Appointment;
 import com.carworkshop.service.AppointmentService;
+import com.carworkshop.security.UserContext;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -13,7 +14,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -27,16 +27,17 @@ import java.util.List;
 public class AppointmentController {
 
     private final AppointmentService appointmentService;
+    private final UserContext userContext;
 
-    public AppointmentController(AppointmentService appointmentService) {
+    public AppointmentController(AppointmentService appointmentService, UserContext userContext) {
+        this.userContext = userContext;
         this.appointmentService = appointmentService;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public AppointmentResponse book(@Valid @RequestBody AppointmentRequest request,
-                                    @RequestHeader(value = ApiHeaders.CURRENT_USER, defaultValue = ApiHeaders.DEFAULT_USER) String user) {
-        return AppointmentResponse.from(appointmentService.bookAppointment(request, user));
+    public AppointmentResponse book(@Valid @RequestBody AppointmentRequest request) {
+        return AppointmentResponse.from(appointmentService.bookAppointment(request, userContext.currentUsername()));
     }
 
     /**
@@ -60,32 +61,27 @@ public class AppointmentController {
     }
 
     @PutMapping("/{code}/reschedule")
-    public AppointmentResponse reschedule(@PathVariable String code, @Valid @RequestBody RescheduleRequest request,
-                                          @RequestHeader(value = ApiHeaders.CURRENT_USER, defaultValue = ApiHeaders.DEFAULT_USER) String user) {
-        return AppointmentResponse.from(appointmentService.reschedule(code, request, user));
+    public AppointmentResponse reschedule(@PathVariable String code, @Valid @RequestBody RescheduleRequest request) {
+        return AppointmentResponse.from(appointmentService.reschedule(code, request, userContext.currentUsername()));
     }
 
     @PostMapping("/{code}/confirm")
-    public AppointmentResponse confirm(@PathVariable String code,
-                                       @RequestHeader(value = ApiHeaders.CURRENT_USER, defaultValue = ApiHeaders.DEFAULT_USER) String user) {
-        return AppointmentResponse.from(appointmentService.confirm(code, user));
+    public AppointmentResponse confirm(@PathVariable String code) {
+        return AppointmentResponse.from(appointmentService.confirm(code, userContext.currentUsername()));
     }
 
     @PostMapping("/{code}/cancel")
-    public AppointmentResponse cancel(@PathVariable String code,
-                                      @RequestHeader(value = ApiHeaders.CURRENT_USER, defaultValue = ApiHeaders.DEFAULT_USER) String user) {
-        return AppointmentResponse.from(appointmentService.cancel(code, user));
+    public AppointmentResponse cancel(@PathVariable String code) {
+        return AppointmentResponse.from(appointmentService.cancel(code, userContext.currentUsername()));
     }
 
     @PostMapping("/{code}/complete")
-    public AppointmentResponse complete(@PathVariable String code,
-                                        @RequestHeader(value = ApiHeaders.CURRENT_USER, defaultValue = ApiHeaders.DEFAULT_USER) String user) {
-        return AppointmentResponse.from(appointmentService.complete(code, user));
+    public AppointmentResponse complete(@PathVariable String code) {
+        return AppointmentResponse.from(appointmentService.complete(code, userContext.currentUsername()));
     }
 
     @PostMapping("/{code}/missed")
-    public AppointmentResponse markMissed(@PathVariable String code,
-                                          @RequestHeader(value = ApiHeaders.CURRENT_USER, defaultValue = ApiHeaders.DEFAULT_USER) String user) {
-        return AppointmentResponse.from(appointmentService.markMissed(code, user));
+    public AppointmentResponse markMissed(@PathVariable String code) {
+        return AppointmentResponse.from(appointmentService.markMissed(code, userContext.currentUsername()));
     }
 }

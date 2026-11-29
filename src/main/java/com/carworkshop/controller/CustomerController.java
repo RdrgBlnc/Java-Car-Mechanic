@@ -6,6 +6,7 @@ import com.carworkshop.dto.response.CustomerResponse;
 import com.carworkshop.dto.response.VehicleResponse;
 import com.carworkshop.service.CustomerService;
 import com.carworkshop.service.VehicleService;
+import com.carworkshop.security.UserContext;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,7 +14,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -28,17 +28,18 @@ public class CustomerController {
 
     private final CustomerService customerService;
     private final VehicleService vehicleService;
+    private final UserContext userContext;
 
-    public CustomerController(CustomerService customerService, VehicleService vehicleService) {
+    public CustomerController(CustomerService customerService, VehicleService vehicleService, UserContext userContext) {
+        this.userContext = userContext;
         this.customerService = customerService;
         this.vehicleService = vehicleService;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public CustomerResponse register(@Valid @RequestBody CustomerRequest request,
-                                     @RequestHeader(value = ApiHeaders.CURRENT_USER, defaultValue = ApiHeaders.DEFAULT_USER) String user) {
-        return CustomerResponse.from(customerService.registerCustomer(request, user));
+    public CustomerResponse register(@Valid @RequestBody CustomerRequest request) {
+        return CustomerResponse.from(customerService.registerCustomer(request, userContext.currentUsername()));
     }
 
     /** GET /api/customers?search=smith  (no search = all customers) */
@@ -53,16 +54,14 @@ public class CustomerController {
     }
 
     @PutMapping("/{code}")
-    public CustomerResponse update(@PathVariable String code, @Valid @RequestBody CustomerRequest request,
-                                   @RequestHeader(value = ApiHeaders.CURRENT_USER, defaultValue = ApiHeaders.DEFAULT_USER) String user) {
-        return CustomerResponse.from(customerService.updateCustomer(code, request, user));
+    public CustomerResponse update(@PathVariable String code, @Valid @RequestBody CustomerRequest request) {
+        return CustomerResponse.from(customerService.updateCustomer(code, request, userContext.currentUsername()));
     }
 
     @PostMapping("/{code}/vehicles")
     @ResponseStatus(HttpStatus.CREATED)
-    public VehicleResponse addVehicle(@PathVariable String code, @Valid @RequestBody VehicleRequest request,
-                                      @RequestHeader(value = ApiHeaders.CURRENT_USER, defaultValue = ApiHeaders.DEFAULT_USER) String user) {
-        return VehicleResponse.from(vehicleService.registerVehicle(code, request, user));
+    public VehicleResponse addVehicle(@PathVariable String code, @Valid @RequestBody VehicleRequest request) {
+        return VehicleResponse.from(vehicleService.registerVehicle(code, request, userContext.currentUsername()));
     }
 
     @GetMapping("/{code}/vehicles")

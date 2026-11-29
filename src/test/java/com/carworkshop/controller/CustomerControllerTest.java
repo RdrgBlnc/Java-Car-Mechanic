@@ -1,15 +1,21 @@
 package com.carworkshop.controller;
 
 import com.carworkshop.exception.CustomerNotFoundException;
+import com.carworkshop.security.HeaderUserContext;
+import com.carworkshop.testdata.TestData;
 import com.carworkshop.service.CustomerService;
 import com.carworkshop.service.VehicleService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -23,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * as a clean JSON error body through the GlobalExceptionHandler.
  */
 @WebMvcTest(CustomerController.class)
+@Import(HeaderUserContext.class)
 class CustomerControllerTest {
 
     @Autowired
@@ -58,5 +65,20 @@ class CustomerControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("Not Found"))
                 .andExpect(jsonPath("$.message").value("Customer not found: CUS-9999"));
+    }
+
+    @Test
+    void registerCustomer_passesTheUserFromTheHeaderToTheService() throws Exception {
+        when(customerService.registerCustomer(any(), eq("reception1"))).thenReturn(TestData.customer());
+        String body = """
+                {"firstName": "John", "lastName": "Smith", "phone": "+34 600 000 000", "email": "john@example.com"}
+                """;
+
+        mockMvc.perform(post("/api/customers").header(ApiHeaders.CURRENT_USER, "Reception1")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value("CUS-0001"));
+
+        verify(customerService).registerCustomer(any(), eq("reception1"));
     }
 }

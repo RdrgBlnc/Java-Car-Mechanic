@@ -24,7 +24,7 @@ This file is the shared implementation checklist for the remaining project work.
   - Reuse `RepairOrderStatus` and existing business-code conventions.
   - Add constructors/factories, validation, status rules, and JPA mappings without breaking existing entities.
 
-- [ ] **B2 – Current user and access policy**
+- [x] **B2 – Current user and access policy**
   - Replace controller/service reliance on direct `X-User-Id` handling with a `UserContext` abstraction.
   - Initially resolve the context from the existing `X-User-Id` header so current requests continue to work.
   - Add an `AccessPolicy` service for role and specialty checks.
