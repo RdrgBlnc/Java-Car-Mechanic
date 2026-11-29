@@ -38,7 +38,7 @@ This file is the shared implementation checklist for the remaining project work.
   - Log hours through `WorkLog`.
   - Add DTOs, controllers, services, repositories, business codes, validation, and audit calls.
 
-- [ ] **B4 – Role and specialty rule**
+- [x] **B4 – Role and specialty rule**
   - Enforce that a mechanic can edit only jobs matching their own specialty.
   - Return the existing `UnauthorizedActionException`/403 response for forbidden edits.
   - Cover both allowed and forbidden cases in tests.
