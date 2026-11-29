@@ -27,7 +27,10 @@ import com.carworkshop.repository.RepairJobRepository;
 import com.carworkshop.repository.RepairOrderRepository;
 import com.carworkshop.repository.WorkLogRepository;
 import com.carworkshop.security.AccessPolicy;
+import com.carworkshop.service.event.RepairJobRemoving;
+import com.carworkshop.service.event.RepairOrderStatusChanged;
 import com.carworkshop.service.notification.NotificationService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,6 +53,10 @@ import java.util.Set;
  * editing one job (details, complete, re-open) takes the lock on that job. Logging hours only checks
  * that nobody else is editing the job, so several mechanics can log hours on a shared job.
  * Locks are taken after the permission check, so a user who may not edit never blocks a record.
+ *
+ * Events: after every status change a {@link RepairOrderStatusChanged} is published, and before a job is
+ * removed a {@link RepairJobRemoving}, so other modules (parts, billing) can react without this class
+ * depending on them.
  */
 @Service
 @Transactional
@@ -81,6 +88,7 @@ public class RepairOrderService {
     private final AccessPolicy accessPolicy;
     private final RecordLockService lockService;
     private final NotificationService notificationService;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     public RepairOrderService(RepairOrderRepository repairOrderRepository, RepairJobRepository repairJobRepository,
@@ -88,7 +96,7 @@ public class RepairOrderService {
                               MechanicService mechanicService, AppointmentService appointmentService,
                               AuditService auditService, AccessPolicy accessPolicy,
                               RecordLockService lockService, NotificationService notificationService,
-                              Clock clock) {
+                              ApplicationEventPublisher eventPublisher, Clock clock) {
         this.repairOrderRepository = repairOrderRepository;
         this.repairJobRepository = repairJobRepository;
         this.workLogRepository = workLogRepository;
@@ -99,6 +107,7 @@ public class RepairOrderService {
         this.accessPolicy = accessPolicy;
         this.lockService = lockService;
         this.notificationService = notificationService;
+        this.eventPublisher = eventPublisher;
         this.clock = clock;
     }
 
@@ -187,6 +196,7 @@ public class RepairOrderService {
         RepairOrderStatus previous = order.getStatus();
         order.changeStatus(target, now());
         auditService.recordStatusChange(ENTITY_TYPE, order.getCode(), previous, target, performedBy);
+        eventPublisher.publishEvent(new RepairOrderStatusChanged(order, previous, target, performedBy));
         if (target == RepairOrderStatus.COMPLETED) {
             notificationService.notifyCarReady(order); // F4: never throws
         }
@@ -220,6 +230,23 @@ public class RepairOrderService {
         auditService.recordFieldChange(JOB_ENTITY_TYPE, jobRef, "estimatedHours", oldEstimate,
                 job.getEstimatedHours(), user.getUsername());
         return job;
+    }
+
+    /**
+     * Removes a job added by mistake (no hours recorded yet). RECEPTIONIST or ADMIN, like adding mechanics.
+     * Takes the order lock, and fails if someone else is editing that job right now.
+     */
+    public void removeJob(String orderCode, Long jobId) {
+        AppUser user = accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);
+        RepairJob job = getJob(orderCode, jobId);
+        String jobRef = jobRef(job);
+        lockService.requireNotLockedByOthers(JOB_LOCK, jobRef, user.getUsername());
+        lockService.acquireFor(ORDER_LOCK, orderCode, user.getUsername());
+        String description = describe(job);
+        eventPublisher.publishEvent(new RepairJobRemoving(job, user.getUsername()));
+        job.getRepairOrder().removeJob(job);
+        auditService.record(ENTITY_TYPE, orderCode, AuditAction.UPDATED, "jobs", description, null,
+                user.getUsername());
     }
 
     public RepairJob assignMechanic(String orderCode, Long jobId, String mechanicCode) {

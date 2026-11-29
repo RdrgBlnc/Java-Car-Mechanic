@@ -31,6 +31,7 @@ import com.carworkshop.repository.RepairOrderRepository;
 import com.carworkshop.repository.WorkLogRepository;
 import com.carworkshop.security.AccessPolicy;
 import com.carworkshop.security.UserContext;
+import com.carworkshop.service.event.RepairOrderStatusChanged;
 import com.carworkshop.service.notification.NotificationService;
 import com.carworkshop.testdata.TestData;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +41,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -75,6 +77,7 @@ class RepairOrderServiceTest {
     @Mock MechanicRepository mechanicRepository;
     @Mock RecordLockService lockService;
     @Mock NotificationService notificationService;
+    @Mock ApplicationEventPublisher eventPublisher;
 
     private RepairOrderService service;
     private Vehicle vehicle;
@@ -87,7 +90,7 @@ class RepairOrderServiceTest {
         AccessPolicy accessPolicy = new AccessPolicy(userContext, appUserRepository, mechanicRepository);
         service = new RepairOrderService(repairOrderRepository, repairJobRepository, workLogRepository,
                 vehicleService, mechanicService, appointmentService, auditService, accessPolicy,
-                lockService, notificationService, TestData.fixedClock());
+                lockService, notificationService, eventPublisher, TestData.fixedClock());
 
         vehicle = TestData.vehicle(TestData.customer());
         order = TestData.repairOrder(vehicle);
@@ -504,5 +507,40 @@ class RepairOrderServiceTest {
 
         assertThatThrownBy(() -> service.getWorkLogs("RO-9999"))
                 .isInstanceOf(RepairOrderNotFoundException.class);
+    }
+
+    // ---------- Removing a job added by mistake ----------
+
+    @Test
+    void receptionistRemovesAnEmptyJobAndItIsAudited() {
+        actAs("reception1");
+        orderInProgress();
+
+        service.removeJob("RO-1001", 11L);
+
+        assertThat(order.getJobs()).hasSize(1);
+        verify(lockService).acquireFor(RepairOrderService.ORDER_LOCK, "RO-1001", "reception1");
+        verify(auditService).record(eq("RepairOrder"), eq("RO-1001"), eq(AuditAction.UPDATED), eq("jobs"),
+                any(), eq(null), eq("reception1"));
+    }
+
+    @Test
+    void mechanicCannotRemoveAJob() {
+        actAs("engine1");
+        orderInProgress();
+
+        assertThatThrownBy(() -> service.removeJob("RO-1001", 10L))
+                .isInstanceOf(UnauthorizedActionException.class);
+        assertThat(order.getJobs()).hasSize(2);
+    }
+
+    @Test
+    void everyStatusChangeIsPublishedForOtherModules() {
+        actAs("reception1");
+
+        service.changeStatus("RO-1001", RepairOrderStatus.QUOTED);
+
+        verify(eventPublisher).publishEvent(new RepairOrderStatusChanged(order, RepairOrderStatus.OPEN,
+                RepairOrderStatus.QUOTED, "reception1"));
     }
 }

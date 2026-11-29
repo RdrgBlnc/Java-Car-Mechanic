@@ -153,6 +153,28 @@ public class RepairOrder {
         this.problemDescription = requireText(newDescription, "Problem description");
     }
 
+    /**
+     * Removes a job that was added by mistake. Only while jobs can still be added, and only when
+     * nothing has been recorded on it yet: otherwise costs and mechanic pay would lose their history.
+     * Without this, a forgotten empty job would block the order forever (it cannot be completed
+     * without hours, and an IN_PROGRESS order cannot be cancelled).
+     */
+    public void removeJob(RepairJob job) {
+        requireNonNull(job, "Job");
+        if (!acceptsNewJobs()) {
+            throw new InvalidStatusTransitionException("Repair order " + code + " is " + status
+                    + ": jobs can no longer be removed");
+        }
+        if (!jobs.contains(job)) {
+            throw new InvalidRequestException("Job #" + job.getId() + " does not belong to repair order " + code);
+        }
+        if (job.hasRecordedWork()) {
+            throw new InvalidRequestException("Job #" + job.getId()
+                    + " already has work recorded on it and cannot be removed");
+        }
+        jobs.remove(job);
+    }
+
     public boolean allJobsCompleted() {
         return jobs.stream().allMatch(RepairJob::isCompleted);
     }

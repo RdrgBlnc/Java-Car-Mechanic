@@ -223,4 +223,27 @@ class RepairOrderTest {
         assertThat(electrical.getFaultCode()).isEqualTo("P0562");
         assertThat(electrical.getJobType()).isEqualTo("Electrical and electronics");
     }
+
+    @Test
+    void jobAddedByMistakeCanBeRemovedWhileNothingIsRecordedOnIt() {
+        EngineJob engine = TestData.addJob(order, TestData.engineJob(), 10L);
+        BodyworkJob bodywork = TestData.addJob(order, TestData.bodyworkJob(), 11L);
+
+        order.removeJob(bodywork);
+
+        assertThat(order.getJobs()).containsExactly(engine);
+    }
+
+    @Test
+    void jobWithLoggedHoursCannotBeRemoved() {
+        EngineJob engine = TestData.addJob(order, TestData.engineJob(), 10L);
+        engine.assignMechanic(engineMechanic);
+        TestData.startWork(order);
+        TestData.logHours(engine, engineMechanic, "1.5");
+
+        assertThatThrownBy(() -> order.removeJob(engine))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("cannot be removed");
+        assertThat(order.getJobs()).hasSize(1);
+    }
 }

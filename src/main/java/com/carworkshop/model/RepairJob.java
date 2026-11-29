@@ -177,6 +177,11 @@ public abstract class RepairJob {
                 WorkLog.MAX_ESTIMATED_HOURS);
     }
 
+    /** True when hours have been logged on this job (it can then no longer be removed from the order). */
+    public boolean hasRecordedWork() {
+        return !workLogs.isEmpty();
+    }
+
     public boolean isAssigned(Mechanic mechanic) {
         return mechanics.stream().anyMatch(m -> sameMechanic(m, mechanic));
     }

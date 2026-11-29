@@ -64,3 +64,23 @@ permission is never granted by accident. Refusals are `UnauthorizedActionExcepti
 `DemoUserSeeder` creates `admin1`, `reception1`, `finance1`, `parts1`, `engine1`, `body1`,
 `electric1` at start-up (`workshop.seed-users=true`) so the header works before the DataLoader
 (D5). Person D can move them into the DataLoader and delete the class.
+
+## Removing a job added by mistake
+
+A job can only be completed when hours were logged on it, and an IN_PROGRESS order cannot be cancelled,
+so a job added by mistake used to block its order forever. `DELETE /api/repair-orders/{code}/jobs/{id}`
+(RECEPTIONIST or ADMIN) removes a job, but only while the order still accepts jobs and only when nothing
+has been recorded on it (no hours; parts used on it also veto the removal, see below). The removal takes
+the order lock and is audited.
+
+## Events for other modules (Observer pattern)
+
+`RepairOrderService` publishes two Spring events instead of calling other modules directly:
+
+- `RepairOrderStatusChanged(order, from, to, performedBy)` after every status change.
+- `RepairJobRemoving(job, performedBy)` just before a job is removed.
+
+Listeners run synchronously in the same transaction, so a listener can veto the change by throwing a
+`WorkshopException` and everything is rolled back. The parts module (Person C) uses them to reserve stock
+when an order is APPROVED, give it back when the order is CANCELLED or COMPLETED, and refuse to remove a
+job whose parts were already used. `RepairOrderService` does not depend on the parts module at all.

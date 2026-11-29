@@ -86,6 +86,13 @@ public class RepairOrderController {
         return RepairJobResponse.from(repairOrderService.updateJob(code, jobId, request));
     }
 
+    /** Removes a job added by mistake (only if no hours were logged on it). */
+    @DeleteMapping("/{code}/jobs/{jobId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeJob(@PathVariable String code, @PathVariable Long jobId) {
+        repairOrderService.removeJob(code, jobId);
+    }
+
     @PostMapping("/{code}/jobs/{jobId}/mechanics")
     public RepairJobResponse assignMechanic(@PathVariable String code, @PathVariable Long jobId,
                                             @Valid @RequestBody AssignMechanicRequest request) {

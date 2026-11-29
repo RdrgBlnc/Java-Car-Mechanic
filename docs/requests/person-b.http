@@ -217,3 +217,8 @@ GET http://localhost:8080/api/repair-orders?mechanic=MEC-001
 ### 29. Release your locks when done
 DELETE http://localhost:8080/api/repair-orders/RO-1001/lock
 X-User-Id: engine1
+
+### Remove a job added by mistake (only while no hours are logged on it) -> 204 No Content
+### (with hours logged -> 400 "already has work recorded on it")
+DELETE http://localhost:8080/api/repair-orders/RO-1001/jobs/2
+X-User-Id: reception1
