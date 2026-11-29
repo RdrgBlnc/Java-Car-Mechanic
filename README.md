@@ -1,1 +1,117 @@
-# Java-Car-Mechanic
+# Car Repair Workshop Management System
+
+Final project (CP2). Spring Boot 3 + Java 21 + Maven + H2.
+
+Git repository: https://github.com/RdrgBlnc/Java-Car-Mechanic.git
+
+## Requirements
+
+- Java 21 (JDK)
+- Maven 3.9+ (or IntelliJ IDEA's bundled Maven)
+
+No database setup is needed: the app uses an in-memory H2 database.
+
+## Build and run
+
+```bash
+mvn clean package          # compiles, runs all tests, builds the JAR
+java -jar "target/Team 10_CarWorkshop.jar"
+```
+
+Or during development: `mvn spring-boot:run`
+
+Then open:
+
+- API: http://localhost:8080/api/customers
+- H2 console: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:carworkshop`, user `sa`, no password)
+
+## Tests and coverage
+
+```bash
+mvn test
+```
+
+The JaCoCo coverage report is generated at `target/site/jacoco/index.html`.
+Target: at least 70% line coverage on the `service` package.
+
+## Project structure
+
+```
+src/main/java/com/carworkshop/
+├── controller/    REST controllers (thin: no business rules)
+├── service/       business rules (unit tested)
+├── repository/    Spring Data JPA repositories
+├── model/         entities (+ enums/)
+├── dto/           request/response objects (records)
+├── exception/     WorkshopException hierarchy + GlobalExceptionHandler
+├── config/        Spring configuration
+└── security/      (bonus) Spring Security
+```
+
+## API implemented so far (Person A)
+
+| Method | URL | What it does |
+|---|---|---|
+| POST | `/api/customers` | Register a customer (gets CUS-0001...) |
+| GET | `/api/customers?search=smith` | Search by code, name, email or phone (no search = all) |
+| GET | `/api/customers/{code}` | View a customer and their vehicles |
+| PUT | `/api/customers/{code}` | Update a customer (changes are audited) |
+| POST | `/api/customers/{code}/vehicles` | Register a vehicle for a customer (gets VEH-0001...) |
+| GET | `/api/customers/{code}/vehicles` | List a customer's vehicles |
+| GET | `/api/vehicles/{code}` | View a vehicle |
+| GET | `/api/vehicles?plate=1234-ABC` | Find a vehicle by licence plate |
+| PUT | `/api/vehicles/{code}` | Update a vehicle (mileage can only go up) |
+| POST | `/api/mechanics` | Register a mechanic (gets MEC-001...) |
+| GET | `/api/mechanics?specialty=ENGINE` | List active mechanics |
+| GET | `/api/mechanics/{code}` | View a mechanic |
+| PATCH | `/api/mechanics/{code}/hourly-rate` | Change the hourly rate (audited) |
+| POST | `/api/mechanics/{code}/deactivate` | Deactivate a mechanic |
+| POST | `/api/appointments` | Book an appointment (rejects overlaps for the same mechanic) |
+| GET | `/api/appointments?date=2026-12-02&mechanic=MEC-001` | One day's appointments (today if no date) |
+| GET | `/api/appointments?customer=CUS-0001` | A customer's appointments |
+| GET | `/api/appointments/{code}` | View an appointment |
+| PUT | `/api/appointments/{code}/reschedule` | Move an appointment (goes back to PENDING) |
+| POST | `/api/appointments/{code}/confirm` | PENDING → CONFIRMED |
+| POST | `/api/appointments/{code}/cancel` | → CANCELLED |
+| POST | `/api/appointments/{code}/complete` | CONFIRMED → COMPLETED (only once it has started) |
+| POST | `/api/appointments/{code}/missed` | → MISSED (only once it has started) |
+
+Ready-made requests for IntelliJ's HTTP client: `docs/requests/person-a.http`.
+
+Every error returns the same JSON body:
+
+```json
+{ "timestamp": "...", "status": 404, "error": "Not Found",
+  "message": "Customer not found: CUS-9999", "path": "/api/customers/CUS-9999" }
+```
+
+Validation errors also include `"fieldErrors": { "email": "Email is not valid" }`.
+
+## For teammates: what Person A's code gives you
+
+- **Enums** (`model/enums`): `UserRole`, `Specialty`, `RepairOrderStatus` (with `canTransitionTo`),
+  `AppointmentStatus`, `AppointmentType`, `QuoteStatus`, `PaymentStatus`, `AuditAction`.
+- **Exceptions** (`exception`): throw the specific ones from your services; the handler already maps them.
+  Need a new one? Extend the right group (`ResourceNotFoundException` → 404, `ConflictException` → 409,
+  `BusinessRuleException` → 422, `InvalidRequestException` → 400) and it is handled automatically.
+- **`BusinessCode`** (`model`): `BusinessCode.REPAIR_ORDER.format(id)` → `RO-1001`. Also SPARE_PART, QUOTE, INVOICE, PAYMENT.
+  Pattern: save the entity, then `saved.assignCode(BusinessCode.X.format(saved.getId()))`.
+- **`DomainValidation`** (`model`): `requireText`, `requirePositiveAmount` (BigDecimal, 2 decimals), `requireBetween`...
+  Use them in your entity constructors.
+- **`AuditService`**: call `recordFieldChange(...)`, `recordStatusChange(...)` or `recordCreation(...)`
+  whenever a cost, quote, rate or approval changes.
+- **Loading entities**: `customerService.getCustomer(code)`, `vehicleService.getVehicle(code)`,
+  `mechanicService.getMechanic(code)` never return null; they throw a NotFound exception.
+- **`TestData`** (`src/test/.../testdata`): `TestData.customer()`, `vehicle(owner)`, `mechanic(Specialty)`,
+  `fixedClock()`, `withId(entity, id)`, `saveWithId(id)` for mocked `save()`. Add your own builders there.
+- **Time**: inject `java.time.Clock` instead of calling `LocalDateTime.now()` so tests can fix the time.
+- **Current user**: for now controllers read the `X-User-Id` header (`ApiHeaders`). Step B2 replaces this.
+
+## Team 10
+
+| Member | Area |
+|---|---|
+| Nicolas | Foundation, customers & vehicles, appointments, audit service |
+| Laura | Repair orders, roles, locking, reminders |
+| Rodrigo | Spare parts, quotes, invoices, payments |
+| Iciar | Mechanic pay, integration, QA, documentation |

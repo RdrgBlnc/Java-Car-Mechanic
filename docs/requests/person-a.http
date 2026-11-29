@@ -1,0 +1,141 @@
+### Requests for Person A's features.
+### Open this file in IntelliJ IDEA and click the green arrow next to each request.
+### Run them in order: each one uses the IDs created by the previous ones.
+### Change the dates to the future if needed.
+
+### 1. Register a customer -> CUS-0001
+POST http://localhost:8080/api/customers
+Content-Type: application/json
+X-User-Id: reception1
+
+{
+  "firstName": "John",
+  "lastName": "Smith",
+  "phone": "+34 600 000 000",
+  "email": "john@example.com",
+  "address": "Madrid, Spain"
+}
+
+### 2. Register a vehicle for John -> VEH-0001
+POST http://localhost:8080/api/customers/CUS-0001/vehicles
+Content-Type: application/json
+X-User-Id: reception1
+
+{
+  "licensePlate": "1234-abc",
+  "brand": "Seat",
+  "model": "Leon",
+  "manufactureYear": 2019,
+  "mileageKm": 85000
+}
+
+### 3. Register an engine mechanic -> MEC-001
+POST http://localhost:8080/api/mechanics
+Content-Type: application/json
+X-User-Id: admin
+
+{
+  "firstName": "Michael",
+  "lastName": "Brown",
+  "specialty": "ENGINE",
+  "hourlyRate": 45.00
+}
+
+### 4. Book an appointment -> APT-1001
+POST http://localhost:8080/api/appointments
+Content-Type: application/json
+X-User-Id: reception1
+
+{
+  "customerCode": "CUS-0001",
+  "vehicleCode": "VEH-0001",
+  "mechanicCode": "MEC-001",
+  "startTime": "2027-01-15T10:00:00",
+  "durationMinutes": 60,
+  "type": "REPAIR"
+}
+
+### 5. Overlapping appointment for the same mechanic -> 409 Conflict
+POST http://localhost:8080/api/appointments
+Content-Type: application/json
+X-User-Id: reception1
+
+{
+  "customerCode": "CUS-0001",
+  "vehicleCode": "VEH-0001",
+  "mechanicCode": "MEC-001",
+  "startTime": "2027-01-15T10:30:00",
+  "durationMinutes": 60,
+  "type": "INSPECTION"
+}
+
+### 6. Back-to-back appointment -> 201 Created (APT-1002)
+POST http://localhost:8080/api/appointments
+Content-Type: application/json
+X-User-Id: reception1
+
+{
+  "customerCode": "CUS-0001",
+  "vehicleCode": "VEH-0001",
+  "mechanicCode": "MEC-001",
+  "startTime": "2027-01-15T11:00:00",
+  "durationMinutes": 30,
+  "type": "INSPECTION"
+}
+
+### 7. Confirm APT-1001
+POST http://localhost:8080/api/appointments/APT-1001/confirm
+X-User-Id: reception1
+
+### 8. Reschedule APT-1002 (goes back to PENDING)
+PUT http://localhost:8080/api/appointments/APT-1002/reschedule
+Content-Type: application/json
+X-User-Id: reception1
+
+{
+  "startTime": "2027-01-15T15:00:00",
+  "durationMinutes": 30
+}
+
+### 9. Day calendar for one mechanic
+GET http://localhost:8080/api/appointments?date=2027-01-15&mechanic=MEC-001
+
+### 10. Search customers
+GET http://localhost:8080/api/customers?search=smith
+
+### 11. Find a vehicle by plate (any format)
+GET http://localhost:8080/api/vehicles?plate=1234 ABC
+
+### 12. Validation error -> 400 with fieldErrors
+POST http://localhost:8080/api/customers
+Content-Type: application/json
+
+{
+  "firstName": "",
+  "lastName": "Jones",
+  "phone": "abc",
+  "email": "not-an-email"
+}
+
+### 13. Unknown customer -> 404
+GET http://localhost:8080/api/customers/CUS-9999
+
+### 14. Lower mileage -> 400
+PUT http://localhost:8080/api/vehicles/VEH-0001
+Content-Type: application/json
+X-User-Id: reception1
+
+{
+  "brand": "Seat",
+  "model": "Leon",
+  "manufactureYear": 2019,
+  "mileageKm": 1000
+}
+
+### 15. Cancel APT-1001, then try to cancel it again -> 422
+POST http://localhost:8080/api/appointments/APT-1001/cancel
+X-User-Id: reception1
+
+###
+POST http://localhost:8080/api/appointments/APT-1001/cancel
+X-User-Id: reception1
