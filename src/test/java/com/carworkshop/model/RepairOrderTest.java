@@ -157,4 +157,70 @@ class RepairOrderTest {
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("logged hours");
     }
+
+    @Test
+    void completedJobCannotBeEditedUntilItIsReopened() {
+        EngineJob job = TestData.addJob(order, TestData.engineJob(), 10L);
+        job.assignMechanic(engineMechanic);
+        TestData.startWork(order);
+        TestData.logHours(job, engineMechanic, "1");
+        job.markCompleted();
+
+        assertThatThrownBy(() -> job.updateDetails("Other work", BigDecimal.ONE))
+                .isInstanceOf(InvalidStatusTransitionException.class)
+                .hasMessageContaining("re-open");
+        assertThatThrownBy(() -> TestData.logHours(job, engineMechanic, "1"))
+                .isInstanceOf(InvalidStatusTransitionException.class);
+
+        job.reopen();
+        job.updateDetails("Other work", BigDecimal.ONE);
+        assertThat(job.getDescription()).isEqualTo("Other work");
+    }
+
+    @Test
+    void jobWithoutHoursCannotBeCompletedAndOpenJobCannotBeReopened() {
+        EngineJob job = TestData.addJob(order, TestData.engineJob(), 10L);
+
+        assertThatThrownBy(job::markCompleted)
+                .isInstanceOf(InvalidStatusTransitionException.class)
+                .hasMessageContaining("no logged hours");
+        assertThatThrownBy(job::reopen)
+                .isInstanceOf(InvalidStatusTransitionException.class);
+    }
+
+    @Test
+    void orderWithoutJobsCannotBeCompleted() {
+        TestData.startWork(order);
+
+        assertThatThrownBy(() -> order.changeStatus(RepairOrderStatus.COMPLETED, NOW))
+                .isInstanceOf(InvalidStatusTransitionException.class)
+                .hasMessageContaining("no jobs");
+    }
+
+    @Test
+    void sameMechanicCannotBeAssignedTwiceAndInactiveMechanicsCannotBeAssigned() {
+        EngineJob job = TestData.addJob(order, TestData.engineJob(), 10L);
+        job.assignMechanic(engineMechanic);
+        Mechanic retired = TestData.mechanic(4L, Specialty.ENGINE);
+        retired.deactivate();
+
+        assertThatThrownBy(() -> job.assignMechanic(engineMechanic))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("already assigned");
+        assertThatThrownBy(() -> job.assignMechanic(retired))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("not active");
+    }
+
+    @Test
+    void typeSpecificDetailsAreKept() {
+        BodyworkJob bodywork = TestData.bodyworkJob();
+        ElectricalJob electrical = new ElectricalJob("Diagnose", BigDecimal.ONE, " Lights ", " p0562 ");
+
+        assertThat(bodywork.getBodyArea()).isEqualTo("Rear bumper");
+        assertThat(bodywork.isPaintRequired()).isTrue();
+        assertThat(electrical.getElectricalSystem()).isEqualTo("Lights");
+        assertThat(electrical.getFaultCode()).isEqualTo("P0562");
+        assertThat(electrical.getJobType()).isEqualTo("Electrical and electronics");
+    }
 }

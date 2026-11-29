@@ -1,14 +1,17 @@
 package com.carworkshop.service;
 
 import com.carworkshop.dto.request.RepairJobRequest;
+import com.carworkshop.dto.request.RepairJobUpdateRequest;
 import com.carworkshop.dto.request.RepairOrderRequest;
 import com.carworkshop.dto.request.WorkLogRequest;
 import com.carworkshop.exception.ActiveRepairOrderExistsException;
 import com.carworkshop.exception.InvalidRequestException;
 import com.carworkshop.exception.RecordLockedException;
 import com.carworkshop.exception.RepairJobNotFoundException;
+import com.carworkshop.exception.RepairOrderNotFoundException;
 import com.carworkshop.exception.UnauthorizedActionException;
 import com.carworkshop.model.AppUser;
+import com.carworkshop.model.Appointment;
 import com.carworkshop.model.BodyworkJob;
 import com.carworkshop.model.ElectricalJob;
 import com.carworkshop.model.EngineJob;
@@ -384,5 +387,122 @@ class RepairOrderServiceTest {
         assertThatThrownBy(() -> service.changeStatus("RO-1001", RepairOrderStatus.QUOTED))
                 .isInstanceOf(UnauthorizedActionException.class);
         verify(lockService, never()).acquireFor(any(), any(), any());
+    }
+
+    // ---------- B7: remaining F2 operations ----------
+
+    @Test
+    void orderCanBeLinkedToTheAppointmentOfTheSameVehicle() {
+        actAs("reception1");
+        when(repairOrderRepository.save(any())).thenAnswer(TestData.saveWithId(1L));
+        Appointment appointment = TestData.appointment(1L, vehicle.getCustomer(), vehicle, engineMechanic,
+                NOW.plusHours(1), 60);
+        when(appointmentService.getAppointment("APT-1001")).thenReturn(appointment);
+
+        RepairOrder opened = service.openOrder(new RepairOrderRequest("VEH-0001", "Noise", "APT-1001"));
+
+        assertThat(opened.getAppointment()).isSameAs(appointment);
+    }
+
+    @Test
+    void appointmentOfAnotherVehicleCannotBeLinked() {
+        actAs("reception1");
+        Vehicle otherCar = TestData.vehicle(2L, vehicle.getCustomer(), "5678DEF");
+        Appointment appointment = TestData.appointment(1L, vehicle.getCustomer(), otherCar, engineMechanic,
+                NOW.plusHours(1), 60);
+        when(appointmentService.getAppointment("APT-1001")).thenReturn(appointment);
+
+        assertThatThrownBy(() -> service.openOrder(new RepairOrderRequest("VEH-0001", "Noise", "APT-1001")))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("different vehicle");
+        verify(repairOrderRepository, never()).save(any());
+    }
+
+    @Test
+    void searchUsesTheFirstFilterGivenAndDefaultsToActiveOrders() {
+        service.findOrders("VEH-0001", "CUS-0001", null, null);
+        verify(repairOrderRepository).findByVehicle_CodeOrderByOpenedAtDesc("VEH-0001");
+
+        service.findOrders(null, null, "MEC-001", RepairOrderStatus.OPEN);
+        verify(repairOrderRepository).findDistinctByJobs_Mechanics_CodeOrderByOpenedAtDesc("MEC-001");
+
+        service.findOrders(null, null, null, null);
+        verify(repairOrderRepository).findByStatusInOrderByOpenedAtAsc(RepairOrderService.ACTIVE_STATUSES);
+    }
+
+    @Test
+    void mechanicUpdatesTheirJobAndOnlyRealChangesAreAudited() {
+        orderInProgress();
+        actAs("engine1");
+
+        RepairJob job = service.updateJob("RO-1001", 10L,
+                new RepairJobUpdateRequest("Replace pads and discs", new BigDecimal("3")));
+
+        assertThat(job.getDescription()).isEqualTo("Replace pads and discs");
+        assertThat(job.getEstimatedHours()).isEqualByComparingTo("3.00");
+        verify(auditService).recordFieldChange("RepairJob", "RO-1001/JOB-10", "estimatedHours",
+                new BigDecimal("2.00"), new BigDecimal("3.00"), "engine1");
+        verify(lockService).acquireFor("RepairJob", "RO-1001/JOB-10", "engine1");
+    }
+
+    @Test
+    void receptionistCanUnassignAMechanicWithoutHours() {
+        orderInProgress();
+        actAs("reception1");
+
+        RepairJob job = service.unassignMechanic("RO-1001", 10L, "MEC-001");
+
+        assertThat(job.getMechanics()).isEmpty();
+        verify(auditService).record("RepairJob", "RO-1001/JOB-10", AuditAction.UPDATED, "mechanics",
+                "MEC-001", null, "reception1");
+    }
+
+    @Test
+    void completedJobCanBeReopenedWhileTheOrderIsInProgress() {
+        orderInProgress();
+        TestData.logHours(order.getJobs().get(0), engineMechanic, "1");
+        actAs("engine1");
+        service.completeJob("RO-1001", 10L);
+
+        RepairJob job = service.reopenJob("RO-1001", 10L);
+
+        assertThat(job.isCompleted()).isFalse();
+    }
+
+    @Test
+    void mechanicNotOnTheOrderCannotLockIt() {
+        orderInProgress();
+        Mechanic outsider = TestData.mechanic(3L, Specialty.ENGINE);
+        linkUser(outsider, "engine2");
+        actAs("engine2");
+
+        assertThatThrownBy(() -> service.lockOrder("RO-1001"))
+                .isInstanceOf(UnauthorizedActionException.class);
+        verify(lockService, never()).acquire(any(), any());
+
+        actAs("engine1");
+        service.lockOrder("RO-1001");
+        verify(lockService).acquire("RepairOrder", "RO-1001");
+    }
+
+    @Test
+    void jobLockFollowsTheSpecialtyRule() {
+        orderInProgress();
+        actAs("body1");
+
+        assertThatThrownBy(() -> service.lockJob("RO-1001", 10L))
+                .isInstanceOf(UnauthorizedActionException.class);
+        service.lockJob("RO-1001", 11L);
+
+        verify(lockService).acquire("RepairJob", "RO-1001/JOB-11");
+        verify(lockService, never()).acquire("RepairJob", "RO-1001/JOB-10");
+    }
+
+    @Test
+    void workLogsOfAnUnknownOrderAreNotFound() {
+        when(repairOrderRepository.findByCode("RO-9999")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getWorkLogs("RO-9999"))
+                .isInstanceOf(RepairOrderNotFoundException.class);
     }
 }

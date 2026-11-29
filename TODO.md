@@ -56,7 +56,7 @@ This file is the shared implementation checklist for the remaining project work.
   - Add appointment reminders and “car ready” notices.
   - Define how duplicate notifications are avoided and how notification events are persisted/logged.
 
-- [ ] **B7 – Tests**
+- [x] **B7 – Tests**
   - Test repair-order creation, jobs, mechanic assignment, and work logs.
   - Test role access: allowed specialty and forbidden specialty.
   - Test locks: locked, released, expired, and read-only behavior.
