@@ -4,7 +4,6 @@ import com.carworkshop.exception.DuplicateResourceException;
 import com.carworkshop.exception.InvalidRequestException;
 import com.carworkshop.exception.UnauthorizedActionException;
 import com.carworkshop.exception.UserNotFoundException;
-import com.carworkshop.model.AppUser;
 import com.carworkshop.model.Mechanic;
 import com.carworkshop.model.enums.Specialty;
 import com.carworkshop.model.enums.UserRole;

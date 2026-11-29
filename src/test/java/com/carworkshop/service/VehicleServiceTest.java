@@ -1,5 +1,8 @@
 package com.carworkshop.service;
 
+import com.carworkshop.exception.UnauthorizedActionException;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.security.AccessPolicy;
 import com.carworkshop.dto.request.VehicleUpdateRequest;
 import com.carworkshop.exception.CustomerNotFoundException;
 import com.carworkshop.exception.DuplicateResourceException;
@@ -37,11 +40,14 @@ class VehicleServiceTest {
     @Mock
     AuditService auditService;
 
+    @Mock
+    AccessPolicy accessPolicy;
+
     VehicleService vehicleService;
 
     @BeforeEach
     void setUp() {
-        vehicleService = new VehicleService(vehicleRepository, customerService, auditService);
+        vehicleService = new VehicleService(vehicleRepository, customerService, auditService, accessPolicy);
     }
 
     @Test
@@ -105,5 +111,16 @@ class VehicleServiceTest {
 
         assertEquals(90_000, vehicle.getMileageKm());
         verify(auditService).recordFieldChange("Vehicle", "VEH-0001", "mileageKm", 85_000, 90_000, "reception1");
+    }
+
+    @Test
+    void updateVehicle_isForbiddenForUsersWithoutFrontDeskRole() {
+        when(accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN))
+                .thenThrow(new UnauthorizedActionException("not allowed"));
+        VehicleUpdateRequest request = new VehicleUpdateRequest("Seat", "Leon", 2019, 90_000, null);
+
+        assertThrows(UnauthorizedActionException.class,
+                () -> vehicleService.updateVehicle("VEH-0001", request, "parts1"));
+        verifyNoInteractions(vehicleRepository, auditService);
     }
 }

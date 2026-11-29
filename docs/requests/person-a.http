@@ -32,7 +32,7 @@ X-User-Id: reception1
 ### 3. Register an engine mechanic -> MEC-001
 POST http://localhost:8080/api/mechanics
 Content-Type: application/json
-X-User-Id: admin
+X-User-Id: admin1
 
 {
   "firstName": "Michael",
@@ -139,3 +139,23 @@ X-User-Id: reception1
 ###
 POST http://localhost:8080/api/appointments/APT-1001/cancel
 X-User-Id: reception1
+
+### 16. Role check: a mechanic cannot register customers -> 403 Forbidden
+POST http://localhost:8080/api/customers
+Content-Type: application/json
+X-User-Id: engine1
+
+{
+  "firstName": "Mary",
+  "lastName": "Jones",
+  "phone": "+34 611 111 111"
+}
+
+### 17. Only FINANCE or ADMIN can change an hourly rate -> 200 (with reception1 it would be 403)
+PATCH http://localhost:8080/api/mechanics/MEC-001/hourly-rate
+Content-Type: application/json
+X-User-Id: finance1
+
+{
+  "hourlyRate": 48.00
+}

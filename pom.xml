@@ -64,7 +64,7 @@
 
     <build>
 
-        <finalName>Team 10_CarWorkshop</finalName>
+        <finalName>Team10_CarWorkshop</finalName>
 
         <plugins>
             <plugin>

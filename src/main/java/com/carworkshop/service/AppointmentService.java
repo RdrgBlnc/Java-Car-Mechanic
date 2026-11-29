@@ -12,7 +12,9 @@ import com.carworkshop.model.Customer;
 import com.carworkshop.model.Mechanic;
 import com.carworkshop.model.Vehicle;
 import com.carworkshop.model.enums.AppointmentStatus;
+import com.carworkshop.model.enums.UserRole;
 import com.carworkshop.repository.AppointmentRepository;
+import com.carworkshop.security.AccessPolicy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +28,7 @@ import java.util.Objects;
 /**
  * F3: create, reschedule, confirm, cancel, complete appointments.
  * Main rule: a mechanic cannot have two appointments at the same time.
+ * Reading is open to everybody. Changes: RECEPTIONIST or ADMIN; a MECHANIC may also mark one completed.
  */
 @Service
 @Transactional
@@ -43,20 +46,23 @@ public class AppointmentService {
     private final VehicleService vehicleService;
     private final MechanicService mechanicService;
     private final AuditService auditService;
+    private final AccessPolicy accessPolicy;
     private final Clock clock;
 
     public AppointmentService(AppointmentRepository appointmentRepository, CustomerService customerService,
                               VehicleService vehicleService, MechanicService mechanicService,
-                              AuditService auditService, Clock clock) {
+                              AuditService auditService, AccessPolicy accessPolicy, Clock clock) {
         this.appointmentRepository = appointmentRepository;
         this.customerService = customerService;
         this.vehicleService = vehicleService;
         this.mechanicService = mechanicService;
         this.auditService = auditService;
+        this.accessPolicy = accessPolicy;
         this.clock = clock;
     }
 
     public Appointment bookAppointment(AppointmentRequest request, String performedBy) {
+        requireFrontDesk();
         Customer customer = customerService.getCustomer(request.customerCode());
         Vehicle vehicle = vehicleService.getVehicle(request.vehicleCode());
         Mechanic mechanic = mechanicService.getMechanic(request.mechanicCode());
@@ -77,6 +83,7 @@ public class AppointmentService {
     }
 
     public Appointment reschedule(String code, RescheduleRequest request, String performedBy) {
+        requireFrontDesk();
         Appointment appointment = getAppointment(code);
         if (!appointment.canBeRescheduled()) {
             throw new InvalidStatusTransitionException("Appointment " + code + " is "
@@ -96,18 +103,22 @@ public class AppointmentService {
     }
 
     public Appointment confirm(String code, String performedBy) {
+        requireFrontDesk();
         return changeStatus(code, AppointmentStatus.CONFIRMED, performedBy);
     }
 
     public Appointment cancel(String code, String performedBy) {
+        requireFrontDesk();
         return changeStatus(code, AppointmentStatus.CANCELLED, performedBy);
     }
 
     public Appointment complete(String code, String performedBy) {
+        accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN, UserRole.MECHANIC);
         return changeStatus(code, AppointmentStatus.COMPLETED, performedBy);
     }
 
     public Appointment markMissed(String code, String performedBy) {
+        requireFrontDesk();
         return changeStatus(code, AppointmentStatus.MISSED, performedBy);
     }
 
@@ -139,6 +150,10 @@ public class AppointmentService {
     @Transactional(readOnly = true)
     public List<Appointment> getUpcomingActiveAppointments(LocalDateTime from, LocalDateTime to) {
         return appointmentRepository.findByStatusInAndStartTimeBetween(ACTIVE_STATUSES, from, to);
+    }
+
+    private void requireFrontDesk() {
+        accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);
     }
 
     private Appointment changeStatus(String code, AppointmentStatus target, String performedBy) {

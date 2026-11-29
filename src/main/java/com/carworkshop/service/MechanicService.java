@@ -5,14 +5,20 @@ import com.carworkshop.exception.MechanicNotFoundException;
 import com.carworkshop.model.BusinessCode;
 import com.carworkshop.model.Mechanic;
 import com.carworkshop.model.enums.Specialty;
+import com.carworkshop.model.enums.UserRole;
 import com.carworkshop.repository.MechanicRepository;
+import com.carworkshop.security.AccessPolicy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
 
-/** Maintains the list of mechanics (the receptionist/admin "maintains specialists"). */
+/**
+ * Maintains the list of mechanics (the receptionist/admin "maintains specialists").
+ * Reading is open to everybody. Register / deactivate: RECEPTIONIST or ADMIN.
+ * Hourly rate: FINANCE or ADMIN, because it drives labour costs and mechanic pay.
+ */
 @Service
 @Transactional
 public class MechanicService {
@@ -21,13 +27,17 @@ public class MechanicService {
 
     private final MechanicRepository mechanicRepository;
     private final AuditService auditService;
+    private final AccessPolicy accessPolicy;
 
-    public MechanicService(MechanicRepository mechanicRepository, AuditService auditService) {
+    public MechanicService(MechanicRepository mechanicRepository, AuditService auditService,
+                           AccessPolicy accessPolicy) {
         this.mechanicRepository = mechanicRepository;
         this.auditService = auditService;
+        this.accessPolicy = accessPolicy;
     }
 
     public Mechanic registerMechanic(MechanicRequest request, String performedBy) {
+        accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);
         Mechanic mechanic = new Mechanic(request.firstName(), request.lastName(),
                 request.specialty(), request.hourlyRate());
         Mechanic saved = mechanicRepository.save(mechanic);
@@ -54,6 +64,7 @@ public class MechanicService {
 
     /** The hourly rate affects costs, so every change is audited. */
     public Mechanic changeHourlyRate(String code, BigDecimal newRate, String performedBy) {
+        accessPolicy.requireAnyRole(UserRole.FINANCE, UserRole.ADMIN);
         Mechanic mechanic = getMechanic(code);
         BigDecimal oldRate = mechanic.getHourlyRate();
         mechanic.changeHourlyRate(newRate);
@@ -62,6 +73,7 @@ public class MechanicService {
     }
 
     public Mechanic deactivateMechanic(String code, String performedBy) {
+        accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);
         Mechanic mechanic = getMechanic(code);
         if (mechanic.isActive()) {
             mechanic.deactivate();

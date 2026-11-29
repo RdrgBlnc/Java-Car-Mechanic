@@ -7,7 +7,9 @@ import com.carworkshop.exception.VehicleNotFoundException;
 import com.carworkshop.model.BusinessCode;
 import com.carworkshop.model.Customer;
 import com.carworkshop.model.Vehicle;
+import com.carworkshop.model.enums.UserRole;
 import com.carworkshop.repository.VehicleRepository;
+import com.carworkshop.security.AccessPolicy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,15 +27,18 @@ public class VehicleService {
     private final VehicleRepository vehicleRepository;
     private final CustomerService customerService;
     private final AuditService auditService;
+    private final AccessPolicy accessPolicy;
 
     public VehicleService(VehicleRepository vehicleRepository, CustomerService customerService,
-                          AuditService auditService) {
+                          AuditService auditService, AccessPolicy accessPolicy) {
         this.vehicleRepository = vehicleRepository;
         this.customerService = customerService;
         this.auditService = auditService;
+        this.accessPolicy = accessPolicy;
     }
 
     public Vehicle registerVehicle(String customerCode, VehicleRequest request, String performedBy) {
+        accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);
         Customer owner = customerService.getCustomer(customerCode);
         String plate = Vehicle.normalizePlate(request.licensePlate());
         if (vehicleRepository.existsByLicensePlate(plate)) {
@@ -69,6 +74,7 @@ public class VehicleService {
     }
 
     public Vehicle updateVehicle(String code, VehicleUpdateRequest request, String performedBy) {
+        accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);
         Vehicle vehicle = getVehicle(code);
         Map<String, Object> before = snapshot(vehicle);
 

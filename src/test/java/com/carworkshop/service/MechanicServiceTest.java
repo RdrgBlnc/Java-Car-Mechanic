@@ -1,5 +1,8 @@
 package com.carworkshop.service;
 
+import com.carworkshop.exception.UnauthorizedActionException;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.security.AccessPolicy;
 import com.carworkshop.dto.request.MechanicRequest;
 import com.carworkshop.exception.InvalidRequestException;
 import com.carworkshop.exception.MechanicNotFoundException;
@@ -32,11 +35,14 @@ class MechanicServiceTest {
     @Mock
     AuditService auditService;
 
+    @Mock
+    AccessPolicy accessPolicy;
+
     MechanicService mechanicService;
 
     @BeforeEach
     void setUp() {
-        mechanicService = new MechanicService(mechanicRepository, auditService);
+        mechanicService = new MechanicService(mechanicRepository, auditService, accessPolicy);
     }
 
     @Test
@@ -76,5 +82,17 @@ class MechanicServiceTest {
         when(mechanicRepository.findByCode("MEC-999")).thenReturn(Optional.empty());
 
         assertThrows(MechanicNotFoundException.class, () -> mechanicService.getMechanic("MEC-999"));
+    }
+
+    @Test
+    void changeHourlyRate_isOnlyAllowedForFinanceOrAdmin() {
+        // Arrange: a receptionist tries to change the rate
+        when(accessPolicy.requireAnyRole(UserRole.FINANCE, UserRole.ADMIN))
+                .thenThrow(new UnauthorizedActionException("User 'reception1' (RECEPTIONIST) is not allowed to do this"));
+
+        // Act + Assert
+        assertThrows(UnauthorizedActionException.class,
+                () -> mechanicService.changeHourlyRate("MEC-001", new BigDecimal("99.00"), "reception1"));
+        verifyNoInteractions(mechanicRepository, auditService);
     }
 }

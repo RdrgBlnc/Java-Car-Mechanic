@@ -5,7 +5,9 @@ import com.carworkshop.exception.CustomerNotFoundException;
 import com.carworkshop.exception.DuplicateResourceException;
 import com.carworkshop.model.BusinessCode;
 import com.carworkshop.model.Customer;
+import com.carworkshop.model.enums.UserRole;
 import com.carworkshop.repository.CustomerRepository;
+import com.carworkshop.security.AccessPolicy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,7 +18,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** F1: register, search, view and update customers. */
+/**
+ * F1: register, search, view and update customers.
+ * Reading is open to everybody; registering and updating: RECEPTIONIST or ADMIN.
+ */
 @Service
 @Transactional
 public class CustomerService {
@@ -25,15 +30,19 @@ public class CustomerService {
 
     private final CustomerRepository customerRepository;
     private final AuditService auditService;
+    private final AccessPolicy accessPolicy;
     private final Clock clock;
 
-    public CustomerService(CustomerRepository customerRepository, AuditService auditService, Clock clock) {
+    public CustomerService(CustomerRepository customerRepository, AuditService auditService,
+                           AccessPolicy accessPolicy, Clock clock) {
         this.customerRepository = customerRepository;
         this.auditService = auditService;
+        this.accessPolicy = accessPolicy;
         this.clock = clock;
     }
 
     public Customer registerCustomer(CustomerRequest request, String performedBy) {
+        accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);
         ensureEmailIsFree(request.email(), null);
 
         Customer customer = new Customer(request.firstName(), request.lastName(), request.phone(),
@@ -63,6 +72,7 @@ public class CustomerService {
     }
 
     public Customer updateCustomer(String code, CustomerRequest request, String performedBy) {
+        accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);
         Customer customer = getCustomer(code);
         ensureEmailIsFree(request.email(), customer.getEmail());
 

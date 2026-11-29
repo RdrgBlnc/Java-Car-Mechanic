@@ -1,5 +1,9 @@
 package com.carworkshop.service;
 
+import static org.mockito.Mockito.verifyNoInteractions;
+import com.carworkshop.exception.UnauthorizedActionException;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.security.AccessPolicy;
 import com.carworkshop.dto.request.CustomerRequest;
 import com.carworkshop.exception.CustomerNotFoundException;
 import com.carworkshop.exception.DuplicateResourceException;
@@ -34,11 +38,14 @@ class CustomerServiceTest {
     @Mock
     AuditService auditService;
 
+    @Mock
+    AccessPolicy accessPolicy;
+
     CustomerService customerService;
 
     @BeforeEach
     void setUp() {
-        customerService = new CustomerService(customerRepository, auditService, TestData.fixedClock());
+        customerService = new CustomerService(customerRepository, auditService, accessPolicy, TestData.fixedClock());
     }
 
     @Test
@@ -105,5 +112,17 @@ class CustomerServiceTest {
         verify(auditService).recordFieldChange("Customer", "CUS-0001", "phone",
                 "+34 600 000 000", "+34 611 111 111", "reception1");
         verifyNoMoreInteractions(auditService);
+    }
+
+    @Test
+    void registerCustomer_isForbiddenForUsersWithoutFrontDeskRole() {
+        // Arrange: the current user is, for example, a mechanic
+        when(accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN))
+                .thenThrow(new UnauthorizedActionException("User 'engine1' (MECHANIC) is not allowed to do this"));
+
+        // Act + Assert
+        assertThrows(UnauthorizedActionException.class,
+                () -> customerService.registerCustomer(TestData.customerRequest(), "engine1"));
+        verifyNoInteractions(customerRepository, auditService);
     }
 }

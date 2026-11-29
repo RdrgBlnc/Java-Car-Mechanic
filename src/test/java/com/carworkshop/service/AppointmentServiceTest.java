@@ -1,5 +1,8 @@
 package com.carworkshop.service;
 
+import com.carworkshop.exception.UnauthorizedActionException;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.security.AccessPolicy;
 import com.carworkshop.dto.request.RescheduleRequest;
 import com.carworkshop.exception.AppointmentConflictException;
 import com.carworkshop.exception.InvalidRequestException;
@@ -57,6 +60,9 @@ class AppointmentServiceTest {
     @Mock
     AuditService auditService;
 
+    @Mock
+    AccessPolicy accessPolicy;
+
     @Captor
     ArgumentCaptor<Collection<AppointmentStatus>> statusCaptor;
 
@@ -68,7 +74,7 @@ class AppointmentServiceTest {
     @BeforeEach
     void setUp() {
         appointmentService = new AppointmentService(appointmentRepository, customerService, vehicleService,
-                mechanicService, auditService, TestData.fixedClock());
+                mechanicService, auditService, accessPolicy, TestData.fixedClock());
         customer = TestData.customer();
         vehicle = TestData.vehicle(customer);
         mechanic = TestData.mechanic(Specialty.ENGINE);
@@ -259,5 +265,17 @@ class AppointmentServiceTest {
         assertThrows(InvalidRequestException.class,
                 () -> appointmentService.markMissed("APT-1001", "reception1"));
         assertEquals(AppointmentStatus.CONFIRMED, appointment.getStatus());
+    }
+
+    // ---------- Permissions ----------
+
+    @Test
+    void bookAppointment_isForbiddenForUsersWithoutFrontDeskRole() {
+        when(accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN))
+                .thenThrow(new UnauthorizedActionException("User 'finance1' (FINANCE) is not allowed to do this"));
+
+        assertThrows(UnauthorizedActionException.class,
+                () -> appointmentService.bookAppointment(TestData.appointmentRequest(TOMORROW_10AM, 60), "finance1"));
+        verifyNoInteractions(appointmentRepository, customerService, auditService);
     }
 }
