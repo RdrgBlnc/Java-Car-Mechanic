@@ -10,10 +10,14 @@ import com.carworkshop.model.BusinessCode;
 import com.carworkshop.model.Customer;
 import com.carworkshop.model.ElectricalJob;
 import com.carworkshop.model.EngineJob;
+import com.carworkshop.model.Invoice;
 import com.carworkshop.model.Mechanic;
+import com.carworkshop.model.PartUsage;
+import com.carworkshop.model.Quote;
 import com.carworkshop.model.RecordLock;
 import com.carworkshop.model.RepairJob;
 import com.carworkshop.model.RepairOrder;
+import com.carworkshop.model.SparePart;
 import com.carworkshop.model.Vehicle;
 import com.carworkshop.model.WorkLog;
 import com.carworkshop.model.enums.AppointmentType;
@@ -162,6 +166,48 @@ public final class TestData {
     /** A 15-minute lock on the order, taken at {@code acquiredAt}. */
     public static RecordLock lock(String recordId, String username, LocalDateTime acquiredAt) {
         return new RecordLock("RepairOrder", recordId, username, acquiredAt, RecordLock.DEFAULT_TIMEOUT);
+    }
+
+    // ---------- Spare parts, quotes and invoices (Person C) ----------
+
+    /** PRT-0001 "Brake pads (front)", 12.50 EUR, 10 in stock, reorder level 2. */
+    public static SparePart sparePart() {
+        return sparePart(1L, "BP-100", "Brake pads (front)", "12.50", 10, 2);
+    }
+
+    public static SparePart sparePart(long id, String partNumber, String name, String unitPrice,
+                                      int stock, int reorderLevel) {
+        SparePart part = withId(new SparePart(partNumber, name, new BigDecimal(unitPrice), stock, reorderLevel), id);
+        part.assignCode(BusinessCode.SPARE_PART.format(id));
+        return part;
+    }
+
+    /** A PLANNED part line, added at NOW by "parts1". Call reserve(NOW) / consume(NOW) to move it on. */
+    public static PartUsage partUsage(long id, RepairJob job, SparePart part, int quantity) {
+        return withId(new PartUsage(job, part, quantity, NOW, "parts1"), id);
+    }
+
+    /** A DRAFT quote QUO-000{id} with the given amounts. */
+    public static Quote quote(long id, RepairOrder order, String labour, String parts) {
+        Quote quote = withId(new Quote(order, new BigDecimal(labour), new BigDecimal(parts), NOW, "reception1"), id);
+        quote.assignCode(BusinessCode.QUOTE.format(id));
+        return quote;
+    }
+
+    /** A quote that was sent and approved by the customer. */
+    public static Quote approvedQuote(long id, RepairOrder order, String labour, String parts) {
+        Quote quote = quote(id, order, labour, parts);
+        quote.send(NOW);
+        quote.approve(NOW, "reception1");
+        return quote;
+    }
+
+    /** An invoice INV-000{id} with the given actual amounts, compared with the given quote. */
+    public static Invoice invoice(long id, RepairOrder order, Quote quote, String labour, String parts) {
+        Invoice invoice = withId(new Invoice(order, quote, new BigDecimal(labour), new BigDecimal(parts),
+                false, NOW, "finance1"), id);
+        invoice.assignCode(BusinessCode.INVOICE.format(id));
+        return invoice;
     }
 
     // ---------- Request DTOs ----------
