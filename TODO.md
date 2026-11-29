@@ -80,41 +80,41 @@ This file is the shared implementation checklist for the remaining project work.
 
 ### Implementation tasks
 
-- [ ] **C1 – F5 Stock**
+- [x] **C1 – F5 Stock**
   - Add `SparePart` with stock quantity, reorder/low-stock threshold, and validation.
   - Implement add stock, low-stock warning, reserve, consume, and release operations.
   - Use the existing `InsufficientStockException` and global 422 response mapping.
   - Define whether stock operations are transactional and protect against negative stock/concurrent updates.
 
-- [ ] **C2 – Cost entities and repositories**
+- [x] **C2 – Cost entities and repositories**
   - Add `PartUsage`, `Quote`, `Invoice`, and `Payment` entities and repositories.
   - Keep quote, invoice, and payment as separate concepts and records.
   - Use `BigDecimal` with explicit scale/rounding rules for every monetary field.
   - Connect part usage to repair orders/jobs and audit important changes.
 
-- [ ] **C3 – F6 Quote versus actual**
+- [x] **C3 – F6 Quote versus actual**
   - Calculate quote estimates as labour plus parts estimate.
   - Calculate actual cost as hours × rate plus parts used.
   - Warn/block when actual cost exceeds the approved quote, using `QuoteExceededException` where blocking is required.
   - Record quote/status/cost changes through `AuditService`.
 
-- [ ] **C4 – Invoices and payments**
+- [x] **C4 – Invoices and payments**
   - Create invoices from completed work without merging invoice state into quote state.
   - Record payments and calculate outstanding balance.
   - Reject invalid amounts, overpayments, and payments for ineligible orders with the existing exception conventions.
   - Define invoice/payment status transitions and audit them.
 
-- [ ] **C5 – Tests**
+- [x] **C5 – Tests**
   - Test stock add/reserve/consume/release and insufficient stock.
   - Test quote versus actual calculations, including over-quote behavior.
   - Test outstanding balance, exact payment, partial payment, and overpayment.
   - Test money equality and rounding with values such as `200` and `200.00`.
 
-- [ ] **C6 – Dashboard bonus**
+- [x] **C6 – Dashboard bonus**
   - Add a Thymeleaf dashboard for open orders, today’s appointments, low stock, and outstanding payments.
   - Keep dashboard queries/read models separate from mutation/business services where practical.
 
-- [ ] **C7 – Documentation**
+- [x] **C7 – Documentation**
   - Add the Parts Manager section to the user guide.
   - Update `README.md` with stock, quote, invoice, payment, and optional dashboard behavior.
   - Add/update HTTP request examples.

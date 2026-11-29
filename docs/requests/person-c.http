@@ -1,0 +1,167 @@
+### Requests for Person C's features (spare parts, quotes, invoices, payments).
+### Open this file in IntelliJ IDEA and click the green arrow next to each request, in order.
+### Before: run requests 1-3 of person-a.http (customer CUS-0001, vehicle VEH-0001, mechanic MEC-001)
+### and link the mechanic to its user:  PUT /api/mechanics/MEC-001/user  {"username": "engine1"}  as admin1.
+### Money: quote = 2 h x 48.00 (MEC-001's rate after person-a.http #17; 45.00 if you skipped it) + 2 x 12.50
+### = 121.00; actual after the extra part in #15 = 96.00 + 3 x 12.50 = 133.50 (above the quote).
+
+### 1. Parts manager adds a part -> PRT-0001 (10 in stock, reorder level 2)
+POST http://localhost:8080/api/parts
+Content-Type: application/json
+X-User-Id: parts1
+
+{
+  "partNumber": "bosch-0986494",
+  "name": "Brake pads (front)",
+  "unitPrice": 12.50,
+  "initialStock": 10,
+  "reorderLevel": 2
+}
+
+### 2. A mechanic cannot change the stock -> 403
+POST http://localhost:8080/api/parts/PRT-0001/stock
+Content-Type: application/json
+X-User-Id: engine1
+
+{ "quantity": 5 }
+
+### 3. Receive goods -> 15 in stock
+POST http://localhost:8080/api/parts/PRT-0001/stock
+Content-Type: application/json
+X-User-Id: parts1
+
+{ "quantity": 5 }
+
+### 4. Open a repair order -> RO-1001 (skip if person-b.http already opened one; use its code below)
+POST http://localhost:8080/api/repair-orders
+Content-Type: application/json
+X-User-Id: reception1
+
+{ "vehicleCode": "VEH-0001", "problemDescription": "Brakes squeal" }
+
+### 5. Engine job, 2 estimated hours -> note its "id" (1 below)
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs
+Content-Type: application/json
+X-User-Id: reception1
+
+{ "type": "ENGINE", "description": "Replace front brake pads", "estimatedHours": 2, "component": "Brakes" }
+
+### 6. Assign the engine mechanic
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/1/mechanics
+Content-Type: application/json
+X-User-Id: reception1
+
+{ "mechanicCode": "MEC-001" }
+
+### 7. Plan 2 brake pads on the job -> PLANNED (stock unchanged), note its "id" (1 below)
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/1/parts
+Content-Type: application/json
+X-User-Id: reception1
+
+{ "partCode": "PRT-0001", "quantity": 2 }
+
+### 8. Make the quote -> QUO-0001 (DRAFT): labour + 25.00 parts
+POST http://localhost:8080/api/repair-orders/RO-1001/quotes
+Content-Type: application/json
+X-User-Id: reception1
+
+{ "notes": "Valid for 15 days" }
+
+### 9. Send it to the customer -> order QUOTED
+POST http://localhost:8080/api/quotes/QUO-0001/send
+X-User-Id: reception1
+
+### 10. The customer accepts -> order APPROVED, the 2 pads are reserved
+POST http://localhost:8080/api/quotes/QUO-0001/approve
+X-User-Id: reception1
+
+### 11. Stock now: 15 in stock, 2 reserved, 13 available
+GET http://localhost:8080/api/parts/PRT-0001
+
+### 12. Start the work
+PATCH http://localhost:8080/api/repair-orders/RO-1001/status
+Content-Type: application/json
+X-User-Id: reception1
+
+{ "status": "IN_PROGRESS" }
+
+### 13. The mechanic logs 2 hours
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/1/work-logs
+Content-Type: application/json
+X-User-Id: engine1
+
+{ "hours": 2, "notes": "Pads replaced" }
+
+### 14. The mechanic uses the reserved pads -> CONSUMED, stock 13
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/1/parts/1/consume
+X-User-Id: engine1
+
+### 15. An extra, unplanned part -> taken from stock now; costWarning if the order is now above the quote
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/1/parts
+Content-Type: application/json
+X-User-Id: engine1
+
+{ "partCode": "PRT-0001", "quantity": 1 }
+
+### 16. Estimate vs actual (overQuote = true after request 15)
+GET http://localhost:8080/api/repair-orders/RO-1001/costs
+
+### 17. Finish the job and the order (release the lock first if someone else holds it)
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/1/complete
+X-User-Id: engine1
+
+###
+PATCH http://localhost:8080/api/repair-orders/RO-1001/status
+Content-Type: application/json
+X-User-Id: reception1
+
+{ "status": "COMPLETED" }
+
+### 18. The receptionist cannot invoice -> 403
+POST http://localhost:8080/api/repair-orders/RO-1001/invoice
+X-User-Id: reception1
+
+### 19. Above the quote without the customer's OK -> 422 QuoteExceeded
+POST http://localhost:8080/api/repair-orders/RO-1001/invoice
+X-User-Id: finance1
+
+### 20. The customer accepted the extra cost -> INV-0001, order INVOICED
+POST http://localhost:8080/api/repair-orders/RO-1001/invoice
+Content-Type: application/json
+X-User-Id: finance1
+
+{ "acceptOverQuote": true }
+
+### 21. Partial payment -> PARTIALLY_PAID
+POST http://localhost:8080/api/invoices/INV-0001/payments
+Content-Type: application/json
+X-User-Id: finance1
+
+{ "amount": 50.00, "method": "CARD", "reference": "TPV-55821" }
+
+### 22. Overpayment -> 422 (shows what is still owed)
+POST http://localhost:8080/api/invoices/INV-0001/payments
+Content-Type: application/json
+X-User-Id: finance1
+
+{ "amount": 9999, "method": "CASH" }
+
+### 23. Outstanding invoices
+GET http://localhost:8080/api/invoices?outstanding=true
+
+### 24. Pay the rest -> PAID, order CLOSED. 133.50 - 50.00 = 83.50 with the 48.00 rate
+### (77.50 if the rate is still 45.00): use "outstandingAmount" from request 23
+POST http://localhost:8080/api/invoices/INV-0001/payments
+Content-Type: application/json
+X-User-Id: reception1
+
+{ "amount": 83.50, "method": "CASH" }
+
+### 25. Invoice with its payments, and the closed order
+GET http://localhost:8080/api/invoices/INV-0001
+
+###
+GET http://localhost:8080/api/repair-orders/RO-1001
+
+### 26. Low-stock parts and the dashboard (open http://localhost:8080/dashboard in a browser)
+GET http://localhost:8080/api/parts?lowStock=true

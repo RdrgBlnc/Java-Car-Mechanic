@@ -146,6 +146,20 @@ lock simply expires after 15 minutes of inactivity. An administrator can release
 - For now notifications are written to the application log (stand-in for e-mail/SMS) and stored
   in the database.
 
+## 8. Use spare parts
+
+While the order is IN_PROGRESS, a mechanic of the job's specialty records the parts they use:
+
+- A part that was planned in the quote (it is RESERVED for the order):
+  `POST /api/repair-orders/RO-1001/jobs/7/parts/{lineId}/consume`
+- An extra part that was not planned: `POST /api/repair-orders/RO-1001/jobs/7/parts`
+  with `{"partCode": "PRT-0001", "quantity": 1}`. It is taken from stock straight away.
+- `GET /api/repair-orders/RO-1001/parts` shows every part line of the order and its status.
+
+If there are not enough units in stock the answer is `422` (*"Not enough stock for part..."*): tell the
+parts manager. If the part makes the order more expensive than the approved quote, the answer contains a
+`costWarning`: tell reception so they can call the customer. See `parts-manager.md` for how the stock works.
+
 ## Common error messages
 
 | Status | Example | What to do |

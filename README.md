@@ -15,13 +15,14 @@ No database setup is needed: the app uses an in-memory H2 database.
 
 ```bash
 mvn clean package          # compiles, runs all tests, builds the JAR
-java -jar "target/Team 10_CarWorkshop.jar"
+java -jar target/Team10_CarWorkshop.jar
 ```
 
 Or during development: `mvn spring-boot:run`
 
 Then open:
 
+- Dashboard: http://localhost:8080/dashboard (also http://localhost:8080/)
 - API: http://localhost:8080/api/customers
 - Demo users for the `X-User-Id` header: `admin1`, `reception1`, `finance1`, `parts1`, `engine1`, `body1`, `electric1`
 - H2 console: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:carworkshop`, user `sa`, no password)
@@ -50,6 +51,9 @@ src/main/java/com/carworkshop/
 ```
 
 ## API implemented so far (Person A)
+
+Reading is open to everybody. Changes need the `X-User-Id` header with a RECEPTIONIST or ADMIN user
+(the hourly rate: FINANCE or ADMIN; completing an appointment: also MECHANIC), otherwise 403.
 
 | Method | URL | What it does |
 |---|---|---|
@@ -90,6 +94,7 @@ Changes need the `X-User-Id` header with an existing user (see "Current user" be
 | GET | `/api/repair-orders/{code}` | View an order with its jobs, mechanics and hours |
 | PATCH | `/api/repair-orders/{code}/status` | Change status (`{"status": "QUOTED"}`...); COMPLETED sends a "car ready" notice |
 | POST | `/api/repair-orders/{code}/jobs` | Add an ENGINE, BODYWORK or ELECTRICAL job |
+| DELETE | `/api/repair-orders/{code}/jobs/{id}` | Remove a job added by mistake (only while nothing is recorded on it) |
 | PUT | `/api/repair-orders/{code}/jobs/{id}` | Change a job's description / estimate |
 | POST | `/api/repair-orders/{code}/jobs/{id}/mechanics` | Assign a mechanic (same specialty as the job) |
 | DELETE | `/api/repair-orders/{code}/jobs/{id}/mechanics/{mechanicCode}` | Unassign a mechanic (only without logged hours) |
@@ -113,6 +118,32 @@ Every error returns the same JSON body:
 ```
 
 Validation errors also include `"fieldErrors": { "email": "Email is not valid" }`.
+
+## API implemented so far (Person C)
+
+| Method | URL | What it does |
+|---|---|---|
+| POST | `/api/parts` | Add a spare part to the catalogue (gets PRT-0001...) — PARTS_MANAGER, ADMIN |
+| GET | `/api/parts?search=brake` / `?lowStock=true` | Find parts / parts to reorder |
+| GET | `/api/parts/{code}` | Stock, reserved and available quantities |
+| PUT | `/api/parts/{code}` | Change name, price, reorder level (audited) |
+| POST | `/api/parts/{code}/stock` | Goods received: `{"quantity": 10}` |
+| POST | `/api/parts/{code}/deactivate` | Remove a part from the catalogue |
+| POST | `/api/repair-orders/{code}/jobs/{id}/parts` | Put a part on a job: PLANNED (OPEN/QUOTED), RESERVED (APPROVED) or CONSUMED (IN_PROGRESS) |
+| POST | `/api/repair-orders/{code}/jobs/{id}/parts/{lineId}/consume` | Use a planned/reserved part during the work |
+| DELETE | `/api/repair-orders/{code}/jobs/{id}/parts/{lineId}` | Release a part that is not needed |
+| GET | `/api/repair-orders/{code}/parts` | All part lines of an order |
+| GET | `/api/repair-orders/{code}/costs` | Estimate vs approved quote vs actual vs invoiced vs paid, with an over-quote warning |
+| POST / GET | `/api/repair-orders/{code}/quotes` | Make a quote (DRAFT, QUO-0001) / list the order's quotes |
+| GET | `/api/quotes/{code}` | View a quote |
+| POST | `/api/quotes/{code}/recalculate` / `send` / `approve` / `reject` | Quote life cycle; send → order QUOTED, approve → order APPROVED and parts reserved |
+| POST / GET | `/api/repair-orders/{code}/invoice` | Invoice a COMPLETED order (INV-0001, FINANCE/ADMIN; `{"acceptOverQuote": true}` above the quote) |
+| GET | `/api/invoices` / `?outstanding=true` / `/api/invoices/{code}` | Invoices, unpaid invoices, one invoice with its payments |
+| POST / GET | `/api/invoices/{code}/payments` | Record a payment (PAY-0001) / list payments; fully paid → order CLOSED |
+| GET | `/dashboard` | Thymeleaf dashboard: customers, today's appointments, active orders, low stock, outstanding payments |
+
+Ready-made requests: `docs/requests/person-c.http`. Errors: 422 = not enough stock, cost above the quote,
+overpayment; 409 = second invoice, or two users changing the same part/invoice at once.
 
 ## For teammates: what Person A's code gives you
 
@@ -151,6 +182,20 @@ Validation errors also include `"fieldErrors": { "email": "Email is not valid" }
 - **Notifications**: implement `NotificationSender` to add a channel; `NotificationService.notifyCarReady(order)`.
 - **TestData**: `repairOrder(vehicle)`, `startWork(order)`, `engineJob()` / `bodyworkJob()` / `electricalJob()`,
   `addJob(order, job, id)`, `logHours(job, mechanic, "2.5")`, `lock(...)`; `MutableClock` to move time forward.
+
+## For teammates: what Person C's code gives you
+
+- **Invoices for mechanic pay (D3)**: `invoiceService.getInvoiceForOrder(code)`; an order is invoiced when its
+  status is INVOICED or CLOSED. The invoice keeps the actual labour (`getLabourAmount()`) and parts separately.
+- **Costs** (`CostCalculator`): `actualLabour(order)`, `actualParts(usages)`, `estimatedLabour(order)`; all
+  BigDecimal with 2 decimals. `CostService.summarize(order)` gives the whole estimate-vs-actual picture.
+- **Audit (D4)**: quotes (`Quote`), invoices (`Invoice`), payments (`Payment`), parts (`SparePart`) and part
+  lines (on `RepairJob`) are all in the audit log.
+- **Demo data (D5)**: create parts with `new SparePart(partNumber, name, price, stock, reorderLevel)` and
+  `assignCode(BusinessCode.SPARE_PART.format(id))`; quotes and invoices are best created through the services.
+- **Events**: `RepairOrderStatusChanged` / `RepairJobRemoving` (`service/event`) to react to repair orders.
+- **TestData**: `sparePart()`, `partUsage(...)`, `quote(...)`, `approvedQuote(...)`, `invoice(...)`;
+  `TestAccess` gives a real `AccessPolicy` with `actAs("finance1", UserRole.FINANCE)`.
 
 ## Team 10
 
