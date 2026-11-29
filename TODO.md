@@ -50,7 +50,7 @@ This file is the shared implementation checklist for the remaining project work.
   - Use `RecordLockedException` and the existing global error format.
   - Make time testable with the injected `Clock`; do not use uncontrolled `now()` calls in business logic.
 
-- [ ] **B6 – F4 Reminders**
+- [x] **B6 – F4 Reminders**
   - Add `NotificationSender`.
   - Implement `ConsoleSender` and `DbLogSender`.
   - Add appointment reminders and “car ready” notices.

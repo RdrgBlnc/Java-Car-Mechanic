@@ -28,6 +28,7 @@ import com.carworkshop.repository.RepairOrderRepository;
 import com.carworkshop.repository.WorkLogRepository;
 import com.carworkshop.security.AccessPolicy;
 import com.carworkshop.security.UserContext;
+import com.carworkshop.service.notification.NotificationService;
 import com.carworkshop.testdata.TestData;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -70,6 +71,7 @@ class RepairOrderServiceTest {
     @Mock AppUserRepository appUserRepository;
     @Mock MechanicRepository mechanicRepository;
     @Mock RecordLockService lockService;
+    @Mock NotificationService notificationService;
 
     private RepairOrderService service;
     private Vehicle vehicle;
@@ -82,7 +84,7 @@ class RepairOrderServiceTest {
         AccessPolicy accessPolicy = new AccessPolicy(userContext, appUserRepository, mechanicRepository);
         service = new RepairOrderService(repairOrderRepository, repairJobRepository, workLogRepository,
                 vehicleService, mechanicService, appointmentService, auditService, accessPolicy,
-                lockService, TestData.fixedClock());
+                lockService, notificationService, TestData.fixedClock());
 
         vehicle = TestData.vehicle(TestData.customer());
         order = TestData.repairOrder(vehicle);
@@ -307,6 +309,16 @@ class RepairOrderServiceTest {
         service.changeStatus("RO-1001", RepairOrderStatus.COMPLETED);
         assertThat(order.getStatus()).isEqualTo(RepairOrderStatus.COMPLETED);
         assertThat(order.getCompletedAt()).isEqualTo(NOW);
+        verify(notificationService).notifyCarReady(order); // F4: "car ready" notice
+    }
+
+    @Test
+    void otherStatusChangesSendNoCarReadyNotice() {
+        actAs("reception1");
+
+        service.changeStatus("RO-1001", RepairOrderStatus.QUOTED);
+
+        verify(notificationService, never()).notifyCarReady(any());
     }
 
     @Test

@@ -143,6 +143,12 @@ class RepairOrderFlowIntegrationTest {
                 .andExpect(jsonPath("$.jobs[0].completed").value(true));
         mockMvc.perform(get("/api/repair-orders/" + code + "/work-logs"))
                 .andExpect(jsonPath("$.length()").value(1));
+
+        // F4: completing the order sent exactly one "car ready" notice
+        mockMvc.perform(get("/api/notifications").param("reference", code))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].type").value("CAR_READY"))
+                .andExpect(jsonPath("$[0].contact").value("john.flow@example.com"));
     }
 
     @Test

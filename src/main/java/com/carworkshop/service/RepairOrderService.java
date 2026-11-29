@@ -27,6 +27,7 @@ import com.carworkshop.repository.RepairJobRepository;
 import com.carworkshop.repository.RepairOrderRepository;
 import com.carworkshop.repository.WorkLogRepository;
 import com.carworkshop.security.AccessPolicy;
+import com.carworkshop.service.notification.NotificationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -79,13 +80,15 @@ public class RepairOrderService {
     private final AuditService auditService;
     private final AccessPolicy accessPolicy;
     private final RecordLockService lockService;
+    private final NotificationService notificationService;
     private final Clock clock;
 
     public RepairOrderService(RepairOrderRepository repairOrderRepository, RepairJobRepository repairJobRepository,
                               WorkLogRepository workLogRepository, VehicleService vehicleService,
                               MechanicService mechanicService, AppointmentService appointmentService,
                               AuditService auditService, AccessPolicy accessPolicy,
-                              RecordLockService lockService, Clock clock) {
+                              RecordLockService lockService, NotificationService notificationService,
+                              Clock clock) {
         this.repairOrderRepository = repairOrderRepository;
         this.repairJobRepository = repairJobRepository;
         this.workLogRepository = workLogRepository;
@@ -95,6 +98,7 @@ public class RepairOrderService {
         this.auditService = auditService;
         this.accessPolicy = accessPolicy;
         this.lockService = lockService;
+        this.notificationService = notificationService;
         this.clock = clock;
     }
 
@@ -183,6 +187,9 @@ public class RepairOrderService {
         RepairOrderStatus previous = order.getStatus();
         order.changeStatus(target, now());
         auditService.recordStatusChange(ENTITY_TYPE, order.getCode(), previous, target, performedBy);
+        if (target == RepairOrderStatus.COMPLETED) {
+            notificationService.notifyCarReady(order); // F4: never throws
+        }
         return order;
     }
 
