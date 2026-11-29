@@ -23,6 +23,7 @@ Or during development: `mvn spring-boot:run`
 Then open:
 
 - API: http://localhost:8080/api/customers
+- Demo users for the `X-User-Id` header: `admin1`, `reception1`, `finance1`, `parts1`, `engine1`, `body1`, `electric1`
 - H2 console: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:carworkshop`, user `sa`, no password)
 
 ## Tests and coverage
@@ -78,6 +79,32 @@ src/main/java/com/carworkshop/
 
 Ready-made requests for IntelliJ's HTTP client: `docs/requests/person-a.http`.
 
+## API implemented so far (Person B)
+
+Changes need the `X-User-Id` header with an existing user (see "Current user" below).
+
+| Method | URL | What it does |
+|---|---|---|
+| POST | `/api/repair-orders` | Open a repair order for a vehicle (gets RO-1001...); one active order per vehicle |
+| GET | `/api/repair-orders?vehicle=&customer=&mechanic=&status=` | Find orders (no filter = active orders) |
+| GET | `/api/repair-orders/{code}` | View an order with its jobs, mechanics and hours |
+| PATCH | `/api/repair-orders/{code}/status` | Change status (`{"status": "QUOTED"}`...); COMPLETED sends a "car ready" notice |
+| POST | `/api/repair-orders/{code}/jobs` | Add an ENGINE, BODYWORK or ELECTRICAL job |
+| PUT | `/api/repair-orders/{code}/jobs/{id}` | Change a job's description / estimate |
+| POST | `/api/repair-orders/{code}/jobs/{id}/mechanics` | Assign a mechanic (same specialty as the job) |
+| DELETE | `/api/repair-orders/{code}/jobs/{id}/mechanics/{mechanicCode}` | Unassign a mechanic (only without logged hours) |
+| POST | `/api/repair-orders/{code}/jobs/{id}/work-logs` | The current mechanic logs hours (own specialty only) |
+| GET | `/api/repair-orders/{code}/work-logs` | All hours logged on an order |
+| POST | `/api/repair-orders/{code}/jobs/{id}/complete` / `reopen` | Finish / re-open a job |
+| GET / POST / DELETE | `/api/repair-orders/{code}/lock` | See / take / release the 15-minute edit lock of the order |
+| GET / POST / DELETE | `/api/repair-orders/{code}/jobs/{id}/lock` | Same for one job |
+| PUT | `/api/mechanics/{code}/user` | ADMIN links a mechanic to their user (`{"username": "engine1"}`) |
+| GET | `/api/notifications?reference=RO-1001` / `?type=CAR_READY` | Notification history |
+| POST | `/api/notifications/appointment-reminders` | Send the reminders for the next 24 hours now |
+
+Ready-made requests: `docs/requests/person-b.http` (run requests 1-3 of `person-a.http` first).
+Errors: 403 = role or specialty not allowed, 409 = someone else is editing (read-only).
+
 Every error returns the same JSON body:
 
 ```json
@@ -105,7 +132,25 @@ Validation errors also include `"fieldErrors": { "email": "Email is not valid" }
 - **`TestData`** (`src/test/.../testdata`): `TestData.customer()`, `vehicle(owner)`, `mechanic(Specialty)`,
   `fixedClock()`, `withId(entity, id)`, `saveWithId(id)` for mocked `save()`. Add your own builders there.
 - **Time**: inject `java.time.Clock` instead of calling `LocalDateTime.now()` so tests can fix the time.
-- **Current user**: for now controllers read the `X-User-Id` header (`ApiHeaders`). Step B2 replaces this.
+- **Current user**: inject `UserContext` (`security`) and call `currentUsername()`; it reads the
+  `X-User-Id` header for now, so do not read the header yourself.
+
+## For teammates: what Person B's code gives you
+
+- **Permissions** (`security/AccessPolicy`): `requireAnyRole(UserRole.FINANCE, ...)` returns the current
+  `AppUser` or throws 403; `requireCurrentMechanic()`, `requireCanWorkOn(job)` for the specialty rule.
+- **Demo users**: `admin1`, `reception1`, `finance1`, `parts1`, `engine1`, `body1`, `electric1` are created
+  at start-up by `config/DemoUserSeeder` (`workshop.seed-users=true`), temporary until the DataLoader (D5).
+  Mechanics are linked to their user with `PUT /api/mechanics/{code}/user`.
+- **Repair orders**: `repairOrderService.getOrder(code)`; to change the status from another service
+  (e.g. INVOICED, CLOSED) call `repairOrderService.transition(order, target, username)`.
+- **Hours and costs**: `WorkLog.getLabourCost()` (hours × rate), `RepairJob.getTotalHours()`,
+  `RepairOrder.getHoursByMechanic()` (pay split), `RepairOrder.getCompletedAt()`.
+- **Locks** (`RecordLockService`): `acquireFor(type, id, username)` before editing any record,
+  `requireNotLockedByOthers(...)` for append-only changes; 409 is handled for you.
+- **Notifications**: implement `NotificationSender` to add a channel; `NotificationService.notifyCarReady(order)`.
+- **TestData**: `repairOrder(vehicle)`, `startWork(order)`, `engineJob()` / `bodyworkJob()` / `electricalJob()`,
+  `addJob(order, job, id)`, `logHours(job, mechanic, "2.5")`, `lock(...)`; `MutableClock` to move time forward.
 
 ## Team 10
 

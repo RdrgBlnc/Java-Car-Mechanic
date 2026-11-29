@@ -62,7 +62,7 @@ This file is the shared implementation checklist for the remaining project work.
   - Test locks: locked, released, expired, and read-only behavior.
   - Test appointment reminders and car-ready notices, including sender behavior.
 
-- [ ] **B8 – Documentation**
+- [x] **B8 – Documentation**
   - Add the Mechanic section to the user guide.
   - Add the locking/read-only section to the report.
   - Update `README.md` with new endpoints and how `UserContext` integrates with the existing header.

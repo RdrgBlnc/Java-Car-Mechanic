@@ -5,6 +5,8 @@ vehicles, keep the list of mechanics up to date and manage the appointment calen
 
 > Until login is added (step B2/D7), every request identifies the user with the header
 > `X-User-Id`, for example `X-User-Id: reception1`. This name appears in the audit log.
+> Repair orders (opening an order, adding jobs, assigning mechanics) are described in
+> `mechanic.md`, section 2.
 
 ## 1. Register a new customer
 

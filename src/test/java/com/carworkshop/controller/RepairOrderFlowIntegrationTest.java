@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Integration test (bonus): the whole F2 flow through HTTP and the real H2 database,
  * with the user given in the X-User-Id header. Rolled back after the test.
  */
-@SpringBootTest
+@SpringBootTest(properties = "workshop.seed-users=false")
 @AutoConfigureMockMvc
 @Transactional
 class RepairOrderFlowIntegrationTest {

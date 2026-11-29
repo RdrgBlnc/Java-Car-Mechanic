@@ -1,0 +1,219 @@
+### Requests for Person B's features: repair orders, roles, locking, reminders.
+### Open this file in IntelliJ IDEA and click the green arrow next to each request.
+###
+### BEFORE: start the app on a fresh database and run requests 1-3 of person-a.http
+###         (customer CUS-0001, vehicle VEH-0001, engine mechanic MEC-001).
+### Users: admin1, reception1, finance1, parts1, engine1, body1, electric1 are created at start-up
+###        (workshop.seed-users=true). The X-User-Id header says who is calling.
+### Run the requests in order: job IDs 1 and 2 assume a fresh database.
+
+### 1. ADMIN links the engine mechanic MEC-001 to the user engine1
+PUT http://localhost:8080/api/mechanics/MEC-001/user
+Content-Type: application/json
+X-User-Id: admin1
+
+{ "username": "engine1" }
+
+### 2. Register a bodywork technician -> MEC-002
+POST http://localhost:8080/api/mechanics
+Content-Type: application/json
+X-User-Id: admin1
+
+{
+  "firstName": "Sara",
+  "lastName": "Lopez",
+  "specialty": "BODYWORK",
+  "hourlyRate": 40.00
+}
+
+### 3. ...and link MEC-002 to the user body1
+PUT http://localhost:8080/api/mechanics/MEC-002/user
+Content-Type: application/json
+X-User-Id: admin1
+
+{ "username": "body1" }
+
+### 4. Reception opens a repair order for the vehicle -> RO-1001 (OPEN)
+POST http://localhost:8080/api/repair-orders
+Content-Type: application/json
+X-User-Id: reception1
+
+{
+  "vehicleCode": "VEH-0001",
+  "problemDescription": "Brakes squeal and dent on the rear bumper"
+}
+
+### 5. A second active order for the same vehicle -> 409 Conflict
+POST http://localhost:8080/api/repair-orders
+Content-Type: application/json
+X-User-Id: reception1
+
+{
+  "vehicleCode": "VEH-0001",
+  "problemDescription": "Another problem"
+}
+
+### 6. Add an engine job -> job 1
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs
+Content-Type: application/json
+X-User-Id: reception1
+
+{
+  "type": "ENGINE",
+  "description": "Replace front brake pads",
+  "estimatedHours": 2,
+  "component": "Brakes"
+}
+
+### 7. Add a bodywork job -> job 2
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs
+Content-Type: application/json
+X-User-Id: reception1
+
+{
+  "type": "BODYWORK",
+  "description": "Repair dent on rear bumper",
+  "estimatedHours": 3,
+  "bodyArea": "Rear bumper",
+  "paintRequired": true
+}
+
+### 8. Assign the engine mechanic to the engine job
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/1/mechanics
+Content-Type: application/json
+X-User-Id: reception1
+
+{ "mechanicCode": "MEC-001" }
+
+### 9. Assign the bodywork technician to the bodywork job
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/2/mechanics
+Content-Type: application/json
+X-User-Id: reception1
+
+{ "mechanicCode": "MEC-002" }
+
+### 10. Wrong specialty: the bodywork technician on the engine job -> 400
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/1/mechanics
+Content-Type: application/json
+X-User-Id: reception1
+
+{ "mechanicCode": "MEC-002" }
+
+### 11-13. OPEN -> QUOTED -> APPROVED -> IN_PROGRESS (run all three)
+PATCH http://localhost:8080/api/repair-orders/RO-1001/status
+Content-Type: application/json
+X-User-Id: reception1
+
+{ "status": "QUOTED" }
+
+###
+PATCH http://localhost:8080/api/repair-orders/RO-1001/status
+Content-Type: application/json
+X-User-Id: reception1
+
+{ "status": "APPROVED" }
+
+###
+PATCH http://localhost:8080/api/repair-orders/RO-1001/status
+Content-Type: application/json
+X-User-Id: reception1
+
+{ "status": "IN_PROGRESS" }
+
+### 14. Locking: reception1 edited the order last, so it holds the order lock.
+###     engine1 sees the order as read-only.
+GET http://localhost:8080/api/repair-orders/RO-1001/lock
+X-User-Id: engine1
+
+### 15. Reception is done editing: release the order lock -> 204
+DELETE http://localhost:8080/api/repair-orders/RO-1001/lock
+X-User-Id: reception1
+
+### 16. engine1 logs 2.5 hours on the engine job -> 201 (work date = today)
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/1/work-logs
+Content-Type: application/json
+X-User-Id: engine1
+
+{ "hours": 2.5, "notes": "Pads and discs replaced" }
+
+### 17. Role rule (B4): body1 cannot log hours on the engine job -> 403 Forbidden
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/1/work-logs
+Content-Type: application/json
+X-User-Id: body1
+
+{ "hours": 1 }
+
+### 18. body1 logs hours on the bodywork job -> 201
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/2/work-logs
+Content-Type: application/json
+X-User-Id: body1
+
+{ "hours": 3.25, "notes": "Dent pulled, primer applied" }
+
+### 19. engine1 starts editing the engine job: takes the 15-minute job lock
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/1/lock
+X-User-Id: engine1
+
+### 20. While engine1 holds it, admin1 cannot edit that job -> 409 Conflict (read-only)
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/1/complete
+X-User-Id: admin1
+
+### 21. engine1 finishes the engine job
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/1/complete
+X-User-Id: engine1
+
+### 22. body1 finishes the bodywork job
+POST http://localhost:8080/api/repair-orders/RO-1001/jobs/2/complete
+X-User-Id: body1
+
+### 23. engine1 (assigned to the order) completes the order -> COMPLETED + "car ready" notice
+PATCH http://localhost:8080/api/repair-orders/RO-1001/status
+Content-Type: application/json
+X-User-Id: engine1
+
+{ "status": "COMPLETED" }
+
+### 24. View the order: jobs, mechanics, hours per mechanic, total hours
+GET http://localhost:8080/api/repair-orders/RO-1001
+
+### 25. All work logs of the order
+GET http://localhost:8080/api/repair-orders/RO-1001/work-logs
+
+### 26. Notifications sent for the order (one CAR_READY)
+GET http://localhost:8080/api/notifications?reference=RO-1001
+
+### 27. Book an appointment for TOMORROW (change the date) so it falls in the 24-hour reminder window
+POST http://localhost:8080/api/appointments
+Content-Type: application/json
+X-User-Id: reception1
+
+{
+  "customerCode": "CUS-0001",
+  "vehicleCode": "VEH-0001",
+  "mechanicCode": "MEC-002",
+  "startTime": "2026-11-30T12:00:00",
+  "durationMinutes": 60,
+  "type": "INSPECTION"
+}
+
+### 27b. Send appointment reminders now (instead of waiting for the 15-minute schedule) -> "sent": 1
+POST http://localhost:8080/api/notifications/appointment-reminders
+X-User-Id: reception1
+
+### 27c. Run it again: nothing is sent twice -> "sent": 0
+POST http://localhost:8080/api/notifications/appointment-reminders
+X-User-Id: reception1
+
+### 27d. The reminder in the notification history
+GET http://localhost:8080/api/notifications?type=APPOINTMENT_REMINDER
+
+### 27e. Finance cannot trigger reminders -> 403
+POST http://localhost:8080/api/notifications/appointment-reminders
+X-User-Id: finance1
+
+### 28. All orders a mechanic works on
+GET http://localhost:8080/api/repair-orders?mechanic=MEC-001
+
+### 29. Release your locks when done
+DELETE http://localhost:8080/api/repair-orders/RO-1001/lock
+X-User-Id: engine1
