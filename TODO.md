@@ -18,7 +18,7 @@ This file is the shared implementation checklist for the remaining project work.
 
 ### Implementation tasks
 
-- [ ] **B1 – Entities and repositories**
+- [x] **B1 – Entities and repositories**
   - Add `RepairOrder`, abstract `RepairJob`, `EngineJob`, `BodyworkJob`, `ElectricalJob`, `WorkLog`, and `RecordLock`.
   - Add repositories and relationships to the existing `Customer`, `Vehicle`, `Mechanic`, `AppUser`, and `Appointment` model where needed.
   - Reuse `RepairOrderStatus` and existing business-code conventions.

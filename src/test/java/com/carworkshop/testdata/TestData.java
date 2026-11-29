@@ -5,11 +5,19 @@ import com.carworkshop.dto.request.CustomerRequest;
 import com.carworkshop.dto.request.VehicleRequest;
 import com.carworkshop.model.AppUser;
 import com.carworkshop.model.Appointment;
+import com.carworkshop.model.BodyworkJob;
 import com.carworkshop.model.BusinessCode;
 import com.carworkshop.model.Customer;
+import com.carworkshop.model.ElectricalJob;
+import com.carworkshop.model.EngineJob;
 import com.carworkshop.model.Mechanic;
+import com.carworkshop.model.RecordLock;
+import com.carworkshop.model.RepairJob;
+import com.carworkshop.model.RepairOrder;
 import com.carworkshop.model.Vehicle;
+import com.carworkshop.model.WorkLog;
 import com.carworkshop.model.enums.AppointmentType;
+import com.carworkshop.model.enums.RepairOrderStatus;
 import com.carworkshop.model.enums.Specialty;
 import com.carworkshop.model.enums.UserRole;
 import org.mockito.stubbing.Answer;
@@ -102,6 +110,58 @@ public final class TestData {
                 AppointmentType.REPAIR, null), id);
         appointment.assignCode(BusinessCode.APPOINTMENT.format(id));
         return appointment;
+    }
+
+    // ---------- Repair orders, jobs and work logs (Person B) ----------
+
+    /** RO-1001 for the given vehicle, OPEN, opened at NOW by "reception1". */
+    public static RepairOrder repairOrder(Vehicle vehicle) {
+        return repairOrder(1L, vehicle);
+    }
+
+    public static RepairOrder repairOrder(long id, Vehicle vehicle) {
+        RepairOrder order = withId(new RepairOrder(vehicle, "Noise when braking", NOW, "reception1"), id);
+        order.assignCode(BusinessCode.REPAIR_ORDER.format(id));
+        return order;
+    }
+
+    /** Moves an OPEN order to IN_PROGRESS (OPEN -> QUOTED -> APPROVED -> IN_PROGRESS) so hours can be logged. */
+    public static RepairOrder startWork(RepairOrder order) {
+        order.changeStatus(RepairOrderStatus.QUOTED, NOW);
+        order.changeStatus(RepairOrderStatus.APPROVED, NOW);
+        order.changeStatus(RepairOrderStatus.IN_PROGRESS, NOW);
+        return order;
+    }
+
+    /** Engine job, 2.00 estimated hours. Not attached to an order yet: use order.addJob(...). */
+    public static EngineJob engineJob() {
+        return new EngineJob("Replace brake pads", new BigDecimal("2.00"), "Brakes");
+    }
+
+    public static BodyworkJob bodyworkJob() {
+        return new BodyworkJob("Repair dent on rear bumper", new BigDecimal("3.00"), "Rear bumper", true);
+    }
+
+    public static ElectricalJob electricalJob() {
+        return new ElectricalJob("Replace battery", new BigDecimal("1.00"), "Starter circuit", "P0562");
+    }
+
+    /** Adds the job to the order with the given ID (as if saved). */
+    public static <J extends RepairJob> J addJob(RepairOrder order, J job, long jobId) {
+        order.addJob(withId(job, jobId));
+        return job;
+    }
+
+    /** Logs hours worked today (NOW) by the mechanic, who must already be assigned to the job. */
+    public static WorkLog logHours(RepairJob job, Mechanic mechanic, String hours) {
+        return job.logWork(mechanic, new BigDecimal(hours), NOW.toLocalDate(), null, NOW, "mechanic1");
+    }
+
+    // ---------- Locks ----------
+
+    /** A 15-minute lock on the order, taken at {@code acquiredAt}. */
+    public static RecordLock lock(String recordId, String username, LocalDateTime acquiredAt) {
+        return new RecordLock("RepairOrder", recordId, username, acquiredAt, RecordLock.DEFAULT_TIMEOUT);
     }
 
     // ---------- Request DTOs ----------
