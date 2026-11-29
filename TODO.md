@@ -31,7 +31,7 @@ This file is the shared implementation checklist for the remaining project work.
   - Keep the header name centralized in `ApiHeaders` until the later Spring Security work by Person D.
   - Update Person A controllers/services and audit calls to use the new context where required.
 
-- [ ] **B3 – F2 Repair orders**
+- [x] **B3 – F2 Repair orders**
   - Open an order for a vehicle.
   - Add engine, bodywork, and electrical jobs.
   - Assign several mechanics to an order/job as required.

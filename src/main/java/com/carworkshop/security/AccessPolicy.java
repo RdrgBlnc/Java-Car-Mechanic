@@ -106,6 +106,24 @@ public class AccessPolicy {
         return mechanic;
     }
 
+    /**
+     * Who may change a job (details, complete, re-open, add it to an order):
+     * the roles in {@code alsoAllowed} (e.g. RECEPTIONIST, ADMIN), or a MECHANIC of the job's specialty.
+     * Every other user gets a 403.
+     */
+    public AppUser requireCanEditJob(RepairJob job, UserRole... alsoAllowed) {
+        AppUser user = requireCurrentUser();
+        if (Arrays.asList(alsoAllowed).contains(user.getRole())) {
+            return user;
+        }
+        if (user.hasRole(UserRole.MECHANIC)) {
+            requireCanWorkOn(job);
+            return user;
+        }
+        throw deny("User '" + user.getUsername() + "' (" + user.getRole() + ") cannot edit "
+                + job.getRequiredSpecialty() + " jobs");
+    }
+
     /** Pure rule, also used by services that already have the mechanic. */
     public static boolean canWorkOn(Mechanic mechanic, RepairJob job) {
         return mechanic != null && job != null && mechanic.hasSpecialty(job.getRequiredSpecialty());

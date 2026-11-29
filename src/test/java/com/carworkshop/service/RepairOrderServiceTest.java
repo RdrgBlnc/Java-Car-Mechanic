@@ -1,0 +1,318 @@
+package com.carworkshop.service;
+
+import com.carworkshop.dto.request.RepairJobRequest;
+import com.carworkshop.dto.request.RepairOrderRequest;
+import com.carworkshop.dto.request.WorkLogRequest;
+import com.carworkshop.exception.ActiveRepairOrderExistsException;
+import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.exception.RepairJobNotFoundException;
+import com.carworkshop.exception.UnauthorizedActionException;
+import com.carworkshop.model.AppUser;
+import com.carworkshop.model.BodyworkJob;
+import com.carworkshop.model.ElectricalJob;
+import com.carworkshop.model.EngineJob;
+import com.carworkshop.model.Mechanic;
+import com.carworkshop.model.RepairJob;
+import com.carworkshop.model.RepairOrder;
+import com.carworkshop.model.Vehicle;
+import com.carworkshop.model.WorkLog;
+import com.carworkshop.model.enums.AuditAction;
+import com.carworkshop.model.enums.RepairOrderStatus;
+import com.carworkshop.model.enums.Specialty;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.repository.AppUserRepository;
+import com.carworkshop.repository.MechanicRepository;
+import com.carworkshop.repository.RepairJobRepository;
+import com.carworkshop.repository.RepairOrderRepository;
+import com.carworkshop.repository.WorkLogRepository;
+import com.carworkshop.security.AccessPolicy;
+import com.carworkshop.security.UserContext;
+import com.carworkshop.testdata.TestData;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import java.math.BigDecimal;
+import java.util.Optional;
+
+import static com.carworkshop.testdata.TestData.NOW;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * F2 repair orders + B4 role rules. Uses a real AccessPolicy (only the user lookup is mocked),
+ * so the allowed / forbidden cases test the real permission rules.
+ */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class RepairOrderServiceTest {
+
+    @Mock RepairOrderRepository repairOrderRepository;
+    @Mock RepairJobRepository repairJobRepository;
+    @Mock WorkLogRepository workLogRepository;
+    @Mock VehicleService vehicleService;
+    @Mock MechanicService mechanicService;
+    @Mock AppointmentService appointmentService;
+    @Mock AuditService auditService;
+    @Mock UserContext userContext;
+    @Mock AppUserRepository appUserRepository;
+    @Mock MechanicRepository mechanicRepository;
+
+    private RepairOrderService service;
+    private Vehicle vehicle;
+    private RepairOrder order;
+    private Mechanic engineMechanic;
+    private Mechanic bodyworkTech;
+
+    @BeforeEach
+    void setUp() {
+        AccessPolicy accessPolicy = new AccessPolicy(userContext, appUserRepository, mechanicRepository);
+        service = new RepairOrderService(repairOrderRepository, repairJobRepository, workLogRepository,
+                vehicleService, mechanicService, appointmentService, auditService, accessPolicy,
+                TestData.fixedClock());
+
+        vehicle = TestData.vehicle(TestData.customer());
+        order = TestData.repairOrder(vehicle);
+        engineMechanic = TestData.mechanic(1L, Specialty.ENGINE);
+        bodyworkTech = TestData.mechanic(2L, Specialty.BODYWORK);
+        linkUser(engineMechanic, "engine1");
+        linkUser(bodyworkTech, "body1");
+        addUser("reception1", UserRole.RECEPTIONIST);
+        addUser("finance1", UserRole.FINANCE);
+
+        when(vehicleService.getVehicle("VEH-0001")).thenReturn(vehicle);
+        when(repairOrderRepository.findByCode("RO-1001")).thenReturn(Optional.of(order));
+        when(mechanicService.getMechanic("MEC-001")).thenReturn(engineMechanic);
+        when(mechanicService.getMechanic("MEC-002")).thenReturn(bodyworkTech);
+        when(repairJobRepository.save(any())).thenAnswer(TestData.saveWithId(10L));
+        when(workLogRepository.save(any())).thenAnswer(TestData.saveWithId(50L));
+    }
+
+    private AppUser addUser(String username, UserRole role) {
+        AppUser user = TestData.user(username, role);
+        when(appUserRepository.findByUsername(username)).thenReturn(Optional.of(user));
+        return user;
+    }
+
+    private void linkUser(Mechanic mechanic, String username) {
+        mechanic.linkUser(addUser(username, UserRole.MECHANIC));
+        when(mechanicRepository.findByUser_Username(username)).thenReturn(Optional.of(mechanic));
+    }
+
+    private void actAs(String username) {
+        when(userContext.currentUsername()).thenReturn(username);
+    }
+
+    /** RO-1001 with an engine job (id 10, MEC-001) and a bodywork job (id 11, MEC-002), IN_PROGRESS. */
+    private void orderInProgress() {
+        EngineJob engine = TestData.addJob(order, TestData.engineJob(), 10L);
+        BodyworkJob bodywork = TestData.addJob(order, TestData.bodyworkJob(), 11L);
+        engine.assignMechanic(engineMechanic);
+        bodywork.assignMechanic(bodyworkTech);
+        TestData.startWork(order);
+        when(repairJobRepository.findByIdAndRepairOrder_Code(10L, "RO-1001")).thenReturn(Optional.of(engine));
+        when(repairJobRepository.findByIdAndRepairOrder_Code(11L, "RO-1001")).thenReturn(Optional.of(bodywork));
+    }
+
+    private static RepairJobRequest jobRequest(Specialty type) {
+        return new RepairJobRequest(type, "Some work", new BigDecimal("1.5"), "Brakes", "Bumper", true,
+                "Lights", "p0562");
+    }
+
+    // ---------- Opening orders ----------
+
+    @Test
+    void receptionistOpensAnOrderForAVehicle() {
+        actAs("reception1");
+        when(repairOrderRepository.save(any())).thenAnswer(TestData.saveWithId(1L));
+
+        RepairOrder opened = service.openOrder(new RepairOrderRequest("VEH-0001", "Strange noise", null));
+
+        assertThat(opened.getCode()).isEqualTo("RO-1001");
+        assertThat(opened.getStatus()).isEqualTo(RepairOrderStatus.OPEN);
+        assertThat(opened.getOpenedBy()).isEqualTo("reception1");
+        assertThat(opened.getOpenedAt()).isEqualTo(NOW);
+        verify(auditService).recordCreation("RepairOrder", "RO-1001", "reception1");
+    }
+
+    @Test
+    void secondActiveOrderForTheSameVehicleIsRejected() {
+        actAs("reception1");
+        when(repairOrderRepository.findFirstByVehicle_IdAndStatusIn(eq(vehicle.getId()), any()))
+                .thenReturn(Optional.of(order));
+
+        assertThatThrownBy(() -> service.openOrder(new RepairOrderRequest("VEH-0001", "Another problem", null)))
+                .isInstanceOf(ActiveRepairOrderExistsException.class)
+                .hasMessageContaining("RO-1001");
+        verify(repairOrderRepository, never()).save(any());
+    }
+
+    @Test
+    void mechanicCannotOpenAnOrder() {
+        actAs("engine1");
+
+        assertThatThrownBy(() -> service.openOrder(new RepairOrderRequest("VEH-0001", "Noise", null)))
+                .isInstanceOf(UnauthorizedActionException.class);
+        verify(repairOrderRepository, never()).save(any());
+    }
+
+    // ---------- Jobs ----------
+
+    @Test
+    void addJobCreatesTheSubclassMatchingTheType() {
+        actAs("reception1");
+
+        RepairJob job = service.addJob("RO-1001", jobRequest(Specialty.ELECTRICAL));
+
+        assertThat(job).isInstanceOf(ElectricalJob.class);
+        assertThat(((ElectricalJob) job).getFaultCode()).isEqualTo("P0562");
+        assertThat(order.getJobs()).containsExactly(job);
+        verify(auditService).record(eq("RepairOrder"), eq("RO-1001"), eq(AuditAction.UPDATED), eq("jobs"),
+                any(), anyString(), eq("reception1"));
+    }
+
+    @Test
+    void mechanicCanAddAJobOfTheirOwnSpecialtyOnly() {
+        actAs("body1");
+
+        assertThat(service.addJob("RO-1001", jobRequest(Specialty.BODYWORK))).isInstanceOf(BodyworkJob.class);
+        assertThatThrownBy(() -> service.addJob("RO-1001", jobRequest(Specialty.ENGINE)))
+                .isInstanceOf(UnauthorizedActionException.class);
+        assertThat(order.getJobs()).hasSize(1);
+    }
+
+    @Test
+    void assigningAMechanicOfTheWrongSpecialtyIsRejected() {
+        actAs("reception1");
+        EngineJob engine = TestData.addJob(order, TestData.engineJob(), 10L);
+        when(repairJobRepository.findByIdAndRepairOrder_Code(10L, "RO-1001")).thenReturn(Optional.of(engine));
+
+        service.assignMechanic("RO-1001", 10L, "MEC-001");
+        assertThatThrownBy(() -> service.assignMechanic("RO-1001", 10L, "MEC-002"))
+                .isInstanceOf(InvalidRequestException.class);
+
+        assertThat(engine.getMechanics()).containsExactly(engineMechanic);
+    }
+
+    @Test
+    void jobOfAnotherOrderIsNotFound() {
+        actAs("reception1");
+        when(repairJobRepository.findByIdAndRepairOrder_Code(anyLong(), eq("RO-1001"))).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getJob("RO-1001", 99L))
+                .isInstanceOf(RepairJobNotFoundException.class);
+    }
+
+    // ---------- Hours (B4: own specialty only) ----------
+
+    @Test
+    void mechanicLogsHoursOnAJobOfTheirSpecialty() {
+        orderInProgress();
+        actAs("engine1");
+
+        WorkLog log = service.logHours("RO-1001", 10L, new WorkLogRequest(new BigDecimal("2.5"), null, "Pads"));
+
+        assertThat(log.getMechanic()).isSameAs(engineMechanic);
+        assertThat(log.getHours()).isEqualByComparingTo("2.50");
+        assertThat(log.getWorkDate()).isEqualTo(NOW.toLocalDate());
+        assertThat(log.getLoggedBy()).isEqualTo("engine1");
+        assertThat(order.getTotalHours()).isEqualByComparingTo("2.50");
+    }
+
+    @Test
+    void bodyworkTechCannotLogHoursOnAnEngineJob() {
+        orderInProgress();
+        actAs("body1");
+
+        assertThatThrownBy(() -> service.logHours("RO-1001", 10L,
+                new WorkLogRequest(BigDecimal.ONE, null, null)))
+                .isInstanceOf(UnauthorizedActionException.class)
+                .hasMessageContaining("cannot edit a ENGINE job");
+        assertThat(order.getTotalHours()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void nonMechanicCannotLogHours() {
+        orderInProgress();
+        actAs("reception1");
+
+        assertThatThrownBy(() -> service.logHours("RO-1001", 10L,
+                new WorkLogRequest(BigDecimal.ONE, null, null)))
+                .isInstanceOf(UnauthorizedActionException.class);
+    }
+
+    @Test
+    void bodyworkTechCannotCompleteAnEngineJob() {
+        orderInProgress();
+        TestData.logHours(order.getJobs().get(0), engineMechanic, "1");
+        actAs("body1");
+
+        assertThatThrownBy(() -> service.completeJob("RO-1001", 10L))
+                .isInstanceOf(UnauthorizedActionException.class);
+        assertThat(order.getJobs().get(0).isCompleted()).isFalse();
+    }
+
+    // ---------- Status ----------
+
+    @Test
+    void orderGoesThroughItsLifeCycleAndEachChangeIsAudited() {
+        actAs("reception1");
+
+        service.changeStatus("RO-1001", RepairOrderStatus.QUOTED);
+        service.changeStatus("RO-1001", RepairOrderStatus.APPROVED);
+
+        assertThat(order.getStatus()).isEqualTo(RepairOrderStatus.APPROVED);
+        verify(auditService).recordStatusChange("RepairOrder", "RO-1001",
+                RepairOrderStatus.QUOTED, RepairOrderStatus.APPROVED, "reception1");
+    }
+
+    @Test
+    void invoicedStatusCannotBeSetFromTheStatusEndpoint() {
+        actAs("finance1");
+
+        assertThatThrownBy(() -> service.changeStatus("RO-1001", RepairOrderStatus.INVOICED))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("invoicing");
+    }
+
+    @Test
+    void onlyAnAssignedMechanicCanCompleteTheOrder() {
+        orderInProgress();
+        Mechanic outsider = TestData.mechanic(3L, Specialty.ENGINE);
+        linkUser(outsider, "engine2");
+        for (RepairJob job : order.getJobs()) {
+            TestData.logHours(job, job.getMechanics().get(0), "1");
+            job.markCompleted();
+        }
+
+        actAs("engine2");
+        assertThatThrownBy(() -> service.changeStatus("RO-1001", RepairOrderStatus.COMPLETED))
+                .isInstanceOf(UnauthorizedActionException.class)
+                .hasMessageContaining("not assigned");
+
+        actAs("engine1");
+        service.changeStatus("RO-1001", RepairOrderStatus.COMPLETED);
+        assertThat(order.getStatus()).isEqualTo(RepairOrderStatus.COMPLETED);
+        assertThat(order.getCompletedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void financeCannotMoveAnOrderToInProgress() {
+        actAs("finance1");
+
+        assertThatThrownBy(() -> service.changeStatus("RO-1001", RepairOrderStatus.QUOTED))
+                .isInstanceOf(UnauthorizedActionException.class);
+        assertThat(order.getStatus()).isEqualTo(RepairOrderStatus.OPEN);
+    }
+}

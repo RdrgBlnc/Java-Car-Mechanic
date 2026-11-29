@@ -25,6 +25,8 @@ public interface RepairOrderRepository extends JpaRepository<RepairOrder, Long> 
     /** A vehicle should not have two active orders at once. */
     boolean existsByVehicle_IdAndStatusIn(Long vehicleId, Collection<RepairOrderStatus> statuses);
 
+    Optional<RepairOrder> findFirstByVehicle_IdAndStatusIn(Long vehicleId, Collection<RepairOrderStatus> statuses);
+
     /** Orders a mechanic is assigned to (through any of the jobs). */
     List<RepairOrder> findDistinctByJobs_Mechanics_CodeOrderByOpenedAtDesc(String mechanicCode);
 
