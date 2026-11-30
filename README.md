@@ -153,9 +153,11 @@ overpayment; 409 = second invoice, or two users changing the same part/invoice a
 | PUT | `/api/mechanic-pay/rule` | Change it: `{"type": "PERCENTAGE", "value": 60}` or `{"type": "FIXED_FEE", "value": 50}` — FINANCE, ADMIN (audited) |
 | GET | `/api/repair-orders/{code}/mechanic-pay` | Pay for one completed **and** invoiced order, split by hours — FINANCE, ADMIN |
 | GET | `/api/mechanic-pay?from=&to=&mechanic=` | Pay worksheet for a period with totals per mechanic; a MECHANIC only sees their own |
+| GET | `/api/audit?order=&user=&from=&to=&entityType=&entityId=&limit=` | Audit log, newest first; filters are optional and combined — FINANCE, ADMIN |
+| GET | `/api/repair-orders/{code}/audit` | Whole history of one order: the order, its jobs, quotes, invoice, payments and locks |
 
 Ready-made requests: `docs/requests/person-d.http` (run `person-c.http` first). Errors: 400 = invalid rule
-(negative, zero, above 100%), 422 = order not completed and invoiced.
+(negative, zero, above 100%) or `from` after `to`, 422 = order not completed and invoiced.
 
 ## For teammates: what Person A's code gives you
 

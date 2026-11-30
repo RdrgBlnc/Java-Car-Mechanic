@@ -53,6 +53,24 @@ wrong default stops the application at start-up. Every change is written to the 
 | Pay of one order (all its mechanics) | FINANCE, ADMIN |
 | Pay worksheet for a period (`/api/mechanic-pay`) | FINANCE, ADMIN (everybody, or `?mechanic=`); a MECHANIC only their own lines |
 
+## Audit log view (D4)
+
+`AuditService` (Person A) keeps writing the log; the view is a separate read-only `AuditLogService`, so
+reading can never change an entry. `GET /api/audit` takes optional filters that are combined with AND:
+
+| Filter | Matches |
+|---|---|
+| `order=RO-1001` | everything about the order: `RO-1001`, its jobs (`RO-1001/JOB-5`), its quotes, invoice and payments, and force-released locks (`RepairOrder:RO-1001`, `RepairJob:RO-1001/JOB-5`). Unknown order → 404 |
+| `user=finance1` | who made the change (case ignored) |
+| `from` / `to` | dates, both included; `from` after `to` → 400 |
+| `entityType` / `entityId` | one kind of record or one record (`Mechanic` / `MEC-001`) |
+
+- The filters are JPA `Specification`s, so the database does the filtering and no SQL is built from strings.
+- Newest first, at most `limit` entries (default 200, maximum 1000); `totalMatches` says how many there are.
+- Only FINANCE and ADMIN can read it: it shows rates, costs and who did what. Mechanics and reception get 403.
+- An order's audit ids are collected from its quotes, invoice and payments when the query runs, so new
+  record types that belong to an order need one line in `AuditLogService.orderFilter`.
+
 ## Limitations
 
 - Pay is calculated, not stored: there is no "paid to the mechanic" record yet, and the worksheet always

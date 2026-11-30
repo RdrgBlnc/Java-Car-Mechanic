@@ -51,3 +51,29 @@ X-User-Id: engine1
 ### 10. An order that is not invoiced yet is not eligible -> 422 (use any order that is not INVOICED / CLOSED)
 GET http://localhost:8080/api/repair-orders/RO-1002/mechanic-pay
 X-User-Id: finance1
+
+### ---------- F9 audit log (FINANCE / ADMIN) ----------
+
+### 11. Everything that happened to RO-1001: the order, jobs, quote, invoice, payments
+GET http://localhost:8080/api/repair-orders/RO-1001/audit
+X-User-Id: admin1
+
+### 12. What finance1 changed this month (rates, invoices, payments, payment rule)
+GET http://localhost:8080/api/audit?user=finance1&from=2026-12-01&to=2026-12-31
+X-User-Id: admin1
+
+### 13. Combined: quotes of RO-1001 only, newest 5
+GET http://localhost:8080/api/audit?order=RO-1001&entityType=Quote&limit=5
+X-User-Id: finance1
+
+### 14. History of one record: MEC-001's hourly rate changes
+GET http://localhost:8080/api/audit?entityType=Mechanic&entityId=MEC-001
+X-User-Id: finance1
+
+### 15. A mechanic cannot read the audit log -> 403
+GET http://localhost:8080/api/audit?order=RO-1001
+X-User-Id: engine1
+
+### 16. 'from' after 'to' -> 400
+GET http://localhost:8080/api/audit?from=2026-12-31&to=2026-12-01
+X-User-Id: admin1

@@ -147,7 +147,7 @@ This file is the shared implementation checklist for the remaining project work.
   - Audit payment-rule changes and pay calculations as required.
   - Coordinate eligibility/status rules with Persons B and C.
 
-- [ ] **D4 – F9 Audit log view**
+- [x] **D4 – F9 Audit log view**
   - Add queries/filtering by repair order, user, and date.
   - Add a read-only controller/service and suitable DTOs.
   - Preserve the existing audit records and `AuditService` write behavior.

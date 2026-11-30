@@ -15,7 +15,7 @@ comes from; D10 assembles the final text and exports it to PDF.
 | 4 | UML class diagram | `../diagrams/` | D8 |
 | 5 | ER diagram and schema | `../diagrams/` + schema table | D8 |
 | 6 | Architecture and OOP design | `design-decisions-person-*.md` | to merge (D10) |
-| 7 | Design decisions | `design-decisions-person-a.md`, `-b.md`, `-c.md`, `-d.md` | D3, D10 |
+| 7 | Design decisions | `design-decisions-person-a.md`, `-b.md`, `-c.md`, `-d.md` | D10 |
 | 8 | Record locking and read-only policy | `locking-and-read-only.md` | done (B8) |
 | 9 | Money, quotes, invoices and mechanic pay | `design-decisions-person-c.md` + `design-decisions-person-d.md` | done (D3) |
 | 10 | Exception handling and validation | this file | to write (D10) |
@@ -95,6 +95,7 @@ Coverage of the areas the guide requires:
 | Appointment conflicts | `AppointmentServiceTest` | overlap, touching slots, cancelled ignored |
 | Record locking | `RecordLockServiceTest` | locked by other, released, expired |
 | Role-based access | `AccessPolicyTest`, `RepairOrderServiceTest` | engine mechanic edits a bodywork job → 403 |
+| Audit log view | `AuditLogServiceTest` (by order, user, date, record; real H2) | unknown order, `from` after `to`, limit out of range, receptionist → 403 |
 | Input validation | `RequestValidationTest`, `GlobalExceptionHandlerTest` | invalid fields → 400 with `fieldErrors` |
 
 ## 12. Known limitations and future work

@@ -27,6 +27,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -181,5 +182,20 @@ class BillingFlowIntegrationTest {
         mockMvc.perform(get("/api/parts/" + partCode))
                 .andExpect(jsonPath("$.stockQuantity").value(8))
                 .andExpect(jsonPath("$.reservedQuantity").value(0));
+
+        // F9: the order's whole history (order, job, quote, invoice, payments) for finance; not for a mechanic
+        send("finance1", get("/api/repair-orders/" + order + "/audit"), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entries[0].entityType").value("RepairOrder"))
+                .andExpect(jsonPath("$.entries[0].newValue").value("CLOSED"))
+                .andExpect(jsonPath("$.entries[?(@.entityId == '" + quote + "')]").isNotEmpty())
+                .andExpect(jsonPath("$.entries[?(@.entityId == '" + invoice + "')]").isNotEmpty())
+                .andExpect(jsonPath("$.entries[?(@.entityType == 'Payment')]", hasSize(2)))
+                .andExpect(jsonPath("$.entries[?(@.entityType == 'RepairJob')]").isNotEmpty());
+        send("finance1", get("/api/audit?user=finance1&entityType=Payment"), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalMatches").value(2));
+        send("engine1", get("/api/audit?order=" + order), null)
+                .andExpect(status().isForbidden());
     }
 }
