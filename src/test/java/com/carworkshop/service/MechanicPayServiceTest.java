@@ -310,4 +310,115 @@ class MechanicPayServiceTest {
         assertThatThrownBy(() -> service.statement(LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 1), null))
                 .isInstanceOf(InvalidRequestException.class);
     }
+
+    // ---------- D6: more eligibility, filter and rule cases ----------
+
+    @Test
+    void statement_withoutDatesCoversThisMonthSoFar() {
+        when(repairOrderRepository.findByStatusInAndCompletedAtBetweenOrderByCompletedAtAsc(any(), any(), any()))
+                .thenReturn(List.of());
+
+        MechanicPayStatementResponse statement = service.statement(null, null, null);
+
+        // TestData.NOW is 2026-12-01 09:00
+        assertThat(statement.from()).isEqualTo(LocalDate.of(2026, 12, 1));
+        assertThat(statement.to()).isEqualTo(LocalDate.of(2026, 12, 1));
+        verify(repairOrderRepository).findByStatusInAndCompletedAtBetweenOrderByCompletedAtAsc(
+                eq(java.util.EnumSet.of(RepairOrderStatus.INVOICED, RepairOrderStatus.CLOSED)),
+                eq(LocalDateTime.of(2026, 12, 1, 0, 0)),
+                eq(LocalDate.of(2026, 12, 1).atTime(java.time.LocalTime.MAX)));
+        assertThat(statement.orders()).isEmpty();
+        assertThat(statement.totalPay()).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void statement_financeCanFilterOneMechanic_anyCase() {
+        RepairOrder shared = invoice(orderWithHours(1L, "3.00", "1.00"), "180.00");
+        RepairOrder engineOnly = invoice(orderWithHours(2L, "2.00", null), "90.00");
+        when(repairOrderRepository.findByStatusInAndCompletedAtBetweenOrderByCompletedAtAsc(any(), any(), any()))
+                .thenReturn(List.of(shared, engineOnly));
+
+        MechanicPayStatementResponse statement = service.statement(null, null, " mec-002 ");
+
+        // MEC-002 did not work on RO-1002: that order is left out
+        assertThat(statement.orders()).extracting(MechanicPayResponse::orderCode).containsExactly("RO-1001");
+        assertThat(statement.totals()).singleElement()
+                .satisfies(total -> assertThat(total.pay()).isEqualByComparingTo("27.00"));
+    }
+
+    @Test
+    void statement_mechanicMayAskForTheirOwnCode() {
+        RepairOrder order = invoice(orderWithHours(1L, "3.00", "1.00"), "180.00");
+        when(repairOrderRepository.findByStatusInAndCompletedAtBetweenOrderByCompletedAtAsc(any(), any(), any()))
+                .thenReturn(List.of(order));
+        access.actAsMechanic("engine1", engineMechanic);
+
+        MechanicPayStatementResponse statement = service.statement(null, null, "MEC-001");
+
+        assertThat(statement.totalPay()).isEqualByComparingTo("81.00");
+    }
+
+    @Test
+    void statement_skipsAnInvoicedOrderWhoseInvoiceIsMissing() {
+        RepairOrder good = invoice(orderWithHours(1L, "4.00", null), "180.00");
+        RepairOrder broken = TestData.finishWork(orderWithHours(2L, "2.00", null));
+        broken.changeStatus(RepairOrderStatus.INVOICED, NOW);
+        when(invoiceRepository.findByRepairOrder_Id(2L)).thenReturn(Optional.empty());
+        when(repairOrderRepository.findByStatusInAndCompletedAtBetweenOrderByCompletedAtAsc(any(), any(), any()))
+                .thenReturn(List.of(good, broken));
+
+        MechanicPayStatementResponse statement = service.statement(null, null, null);
+
+        assertThat(statement.orders()).extracting(MechanicPayResponse::orderCode).containsExactly("RO-1001");
+        assertThat(statement.totalPay()).isEqualByComparingTo("108.00");
+    }
+
+    @Test
+    void calculateForOrder_rejectsInvoicedOrderWithoutLoggedHours() {
+        // Cannot happen through the entities (a job needs hours to be completed): a guard against bad data
+        RepairOrder order = org.mockito.Mockito.mock(RepairOrder.class);
+        when(order.getId()).thenReturn(9L);
+        when(order.getCode()).thenReturn("RO-1009");
+        when(order.getStatus()).thenReturn(RepairOrderStatus.INVOICED);
+        when(order.getTotalHours()).thenReturn(new BigDecimal("0.00"));
+        when(repairOrderService.getOrder("RO-1009")).thenReturn(order);
+        when(invoiceRepository.findByRepairOrder_Id(9L)).thenReturn(Optional.of(org.mockito.Mockito.mock(
+                com.carworkshop.model.Invoice.class)));
+
+        assertThatThrownBy(() -> service.calculateForOrder("RO-1009"))
+                .isInstanceOf(OrderNotEligibleForPaymentException.class)
+                .hasMessageContaining("no hours");
+    }
+
+    @Test
+    void splitByHours_refusesToSplitWithoutHours() {
+        Map<Mechanic, BigDecimal> none = Map.of(engineMechanic, BigDecimal.ZERO);
+
+        assertThatThrownBy(() -> MechanicPayService.splitByHours(new BigDecimal("10.00"), none))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void changeRule_updatesTheSavedRuleInPlace() {
+        PaymentRuleSetting saved = TestData.paymentRule(PaymentRuleType.PERCENTAGE, "60");
+        when(ruleRepository.findFirstByOrderByIdAsc()).thenReturn(Optional.of(saved));
+        access.actAs("admin1", UserRole.ADMIN);
+
+        PaymentRuleSetting result = service.changeRule(PaymentRuleType.FIXED_FEE, new BigDecimal("50"));
+
+        assertThat(result).isSameAs(saved);
+        assertThat(result.getId()).isEqualTo(1L);
+        assertThat(result.getType()).isEqualTo(PaymentRuleType.FIXED_FEE);
+        assertThat(result.getChangedBy()).isEqualTo("admin1");
+        verify(auditService).recordFieldChange("PaymentRule", "MECHANIC-PAY", "rule",
+                "60.00% of the eligible amount", "fixed fee of 50.00 per order", "admin1");
+    }
+
+    @Test
+    void anInvalidDefaultRuleStopsTheApplicationAtStartUp() {
+        assertThatThrownBy(() -> new MechanicPayService(repairOrderService, repairOrderRepository, invoiceRepository,
+                ruleRepository, access.policy(), auditService, TestData.fixedClock(),
+                PaymentRuleType.PERCENTAGE, new BigDecimal("160")))
+                .isInstanceOf(InvalidPaymentRuleException.class);
+    }
 }

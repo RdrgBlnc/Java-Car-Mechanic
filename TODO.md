@@ -156,7 +156,7 @@ This file is the shared implementation checklist for the remaining project work.
   - Add `DataLoader` demo data: one customer with two cars, an engine mechanic, a bodywork technician, approximately ten parts, one order with engine and bodywork jobs, and one user per role.
   - Ensure startup data is safe for the in-memory database and does not create duplicates in repeated application contexts/tests.
 
-- [ ] **D6 – Tests**
+- [x] **D6 – Tests**
   - Test mechanic pay eligibility, ineligible orders, and shared-order splits.
   - Test audit-log filtering.
   - Test `DataLoader` context/startup behavior.

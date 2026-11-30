@@ -140,4 +140,13 @@ class DataLoaderTest {
         assertThat(users.count()).isZero();
         assertThat(customers.count()).isZero();
     }
+
+    @Test
+    void demoDataNeedsTheUsers_soTheyAreCreatedEvenWithSeedUsersOff() {
+        loader(false, true).run(null);
+
+        assertThat(users.count()).isEqualTo(7);
+        assertThat(mechanics.findByUser_Username("body1")).isPresent();
+        assertThat(orders.count()).isEqualTo(2);
+    }
 }

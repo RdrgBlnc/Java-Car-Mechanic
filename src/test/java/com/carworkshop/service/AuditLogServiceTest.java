@@ -175,4 +175,13 @@ class AuditLogServiceTest {
         access.actAs("reception1", UserRole.RECEPTIONIST);
         assertThatThrownBy(() -> service.search(query())).isInstanceOf(UnauthorizedActionException.class);
     }
+
+    @Test
+    void openEndedDateRanges_andBlankFiltersAreIgnored() {
+        AuditLogResponse since = service.search(new AuditQuery(" ", "", LocalDate.of(2026, 12, 3), null, null, null, null));
+        AuditLogResponse until = service.search(new AuditQuery(null, null, null, LocalDate.of(2026, 11, 30), null, null, null));
+
+        assertThat(ids(since)).containsExactly("CUS-0001", "PAY-0001", "INV-0001");
+        assertThat(ids(until)).containsExactly("MEC-001");
+    }
 }

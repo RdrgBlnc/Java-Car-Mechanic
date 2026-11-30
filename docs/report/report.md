@@ -95,7 +95,8 @@ Coverage of the areas the guide requires:
 | Appointment conflicts | `AppointmentServiceTest` | overlap, touching slots, cancelled ignored |
 | Record locking | `RecordLockServiceTest` | locked by other, released, expired |
 | Role-based access | `AccessPolicyTest`, `RepairOrderServiceTest` | engine mechanic edits a bodywork job → 403 |
-| Audit log view | `AuditLogServiceTest` (by order, user, date, record; real H2) | unknown order, `from` after `to`, limit out of range, receptionist → 403 |
+| Audit log view | `AuditLogServiceTest` (by order, user, date, open-ended dates, record; real H2) | unknown order, `from` after `to`, limit out of range, receptionist → 403 |
+| Demo data at start-up | `DataLoaderTest` (scenario, codes, stock, invoice), `DemoDataIntegrationTest` (whole app) | run twice → no duplicates; demo data off; users off |
 | Input validation | `RequestValidationTest`, `GlobalExceptionHandlerTest` | invalid fields → 400 with `fieldErrors` |
 
 ## 12. Known limitations and future work
