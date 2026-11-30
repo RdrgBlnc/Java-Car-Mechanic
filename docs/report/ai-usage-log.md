@@ -1,0 +1,64 @@
+# AI usage log (team)
+
+Every member adds one row per AI-assisted piece **while working**. The last two columns must be filled
+in by the person who reviewed the code, in their own words: graders check that we understand it.
+
+Before filling in a row, go through the integrity and security checks of the AI guidelines: it compiles
+with Java 21 / Spring Boot 3, follows the brief's rules (completed **and** invoiced, quote ≠ invoice ≠
+payment), uses `BigDecimal` and enums, throws our own exceptions, adds no dependency without the team
+agreeing, has no secrets and no SQL built from strings.
+
+## Template
+
+| Where in the code | Tool | What you asked for | What you changed | How you tested it |
+|---|---|---|---|---|
+| `Class.method` (step) | Claude / ChatGPT / Copilot | The prompt in one line | What you rewrote, fixed or removed after reading it | Test classes and number of tests; a test you broke on purpose to see it fail |
+
+## Person A – Foundation, customers and appointments (Nicolas)
+
+| Where in the code | Tool | What you asked for | What you changed | How you tested it |
+|---|---|---|---|---|
+| Project skeleton, `pom.xml`, `application.properties` (A1) | Claude | Folder structure and Maven setup for Spring Boot 3 / Java 21 with H2 and JaCoCo | Reviewed the dependency list, Java target, H2 settings, JaCoCo execution and Maven wrapper; kept the project target at Java 21. | `mvn clean test`: 42 tests passed; JaCoCo report generated at `target/site/jacoco/index.html`. |
+| `model/enums/*` (A2) | Claude | Enums for roles, specialties and all statuses, with allowed status transitions | Kept the six required enums and the useful `AppointmentType` and `AuditAction` additions; checked the transition methods against the appointment/status services. | Full suite passed; appointment lifecycle coverage is in `AppointmentServiceTest`. |
+| `exception/*`, `GlobalExceptionHandler`, `ErrorResponse` (A3) | Claude | Custom exception hierarchy grouped by HTTP status, central handler, consistent error body | Reviewed the hierarchy and handler mappings; confirmed validation errors use `fieldErrors` and unexpected errors do not expose exception details. | `GlobalExceptionHandlerTest`, `CustomerControllerTest`, and live 400/409/404 smoke responses passed. |
+| `Customer`, `Vehicle`, `AppUser`, `Mechanic` + repositories (A4) | Claude | Encapsulated entities with validation in constructors | Reviewed constructor validation, normalized licence plates, IDs and repository interfaces; no production changes were needed. | `CarWorkshopApplicationTests.contextLoads` passed and the live app initialized all six repositories with H2. |
+| `TestData` (A5) | Claude | Shared test builders and a fixed clock | Reviewed the builders, fixed clock and mocked-save helpers; confirmed they keep service tests deterministic. | Used by the service tests; full suite passed without timing or network dependencies. |
+| `CustomerService`, `VehicleService`, `MechanicService` + controllers (A6) | Claude | Register/search/update customers and vehicles, unique plate, IDs like CUS-0001 | Reviewed duplicate email/plate checks, mileage rule, audit calls and DTO mappings; fixed only documentation/ignore-file issues outside the services. | `CustomerServiceTest`, `VehicleServiceTest`, `MechanicServiceTest`, plus live customer/vehicle/mechanic requests passed with 201 responses. |
+| `AuditEntry`, `AuditService` (A7) | Claude | Audit log that skips unchanged values (BigDecimal 200 = 200.00) | Reviewed all four reusable audit methods and the scale-insensitive value comparison. | `AuditServiceTest` passed, including the `200` versus `200.00` case. |
+| `Appointment`, `AppointmentService` + controller (A8) | Claude | Booking with overlap detection, reschedule, status changes | Reviewed overlap boundaries, cancelled appointments, rescheduling to `PENDING`, and lifecycle transitions. | `AppointmentServiceTest` (12 tests) passed; live booking returned 201, overlap returned 409, and touching slots returned 201. |
+| Tests (A9) | Claude | Unit tests in Arrange/Act/Assert style with Mockito | Reviewed the test scope and counted the current suite as 42 tests, including controller and startup integration tests. | `mvn clean test`: 42 passed, 0 failures, 0 errors, 0 skipped; service line coverage was 83% in JaCoCo. |
+| `docs/user-guide/receptionist.md` (A10) | Claude | Receptionist section of the user guide | Reviewed the endpoint examples and confirmed the temporary `X-User-Id` convention and appointment workflow are documented. | Followed the main requests from `docs/requests/person-a.http` against the live app on port 8081. |
+| Role checks in `CustomerService`, `VehicleService`, `MechanicService`, `AppointmentService` (review fix) | Claude | Add `AccessPolicy.requireAnyRole(...)` to every change, plus tests for forbidden roles | | 4 new unit tests (forbidden role → 403, nothing saved) |
+
+## Person B – Repair orders, roles, locking and reminders (Laura)
+
+| Where in the code | Tool | What you asked for | What you changed | How you tested it |
+|---|---|---|---|---|
+| _To be filled in by Person B (B1–B8)_ | | | | |
+
+### Fixes found in the review of Person B's code
+
+| Where in the code | Tool | What you asked for | What you changed | How you tested it |
+|---|---|---|---|---|
+| `RepairOrder.removeJob`, `RepairJob.hasRecordedWork`, `RepairOrderService.removeJob`, `DELETE /api/repair-orders/{code}/jobs/{id}` | Claude | Let a job added by mistake be removed while nothing is recorded on it | | `RepairOrderTest` (2 tests), `RepairOrderServiceTest` (2 tests) |
+| `service/event/RepairOrderStatusChanged`, `RepairJobRemoving`, publishing in `RepairOrderService` | Claude | Let other modules react to order changes without `RepairOrderService` depending on them | | `RepairOrderServiceTest.everyStatusChangeIsPublishedForOtherModules` |
+
+## Person C – Spare parts, quotes, invoices and payments (Rodrigo)
+
+| Where in the code | Tool | What you asked for | What you changed | How you tested it |
+|---|---|---|---|---|
+| `SparePart`, `SparePartService`, `SparePartController`, `/api/parts` (C1) | Claude | Stock with reserve / use / release, low-stock warning, no negative stock, `@Version` | | `SparePartTest` (7), `SparePartServiceTest` (4) |
+| `PartUsage`, `PartUsageStatus`, `PartUsageService`, parts endpoints (C2) | Claude | Parts on repair jobs whose status follows the order (planned, reserved, used, released) and reacts to order events | | `PartUsageTest` (3), `PartUsageServiceTest` (8) |
+| `Quote`, `QuoteStatus`, `QuoteService`, `QuoteController` (C3) | Claude | Quote = labour estimate + planned parts, DRAFT → SENT → APPROVED / REJECTED, moving the order status | | `QuoteTest` (3), `QuoteServiceTest` (6) |
+| `CostCalculator`, `CostService`, `GET .../costs` (C3) | Claude | Estimate vs actual with BigDecimal, warning above the approved quote | | `CostCalculatorTest` (4), `CostServiceTest` (3) |
+| `Invoice`, `Payment`, `InvoiceService`, `PaymentService`, `InvoiceController` (C4) | Claude | Invoice from actual costs, block above the quote unless accepted, payments, outstanding balance, overpayment | | `InvoiceTest` (6), `InvoiceServiceTest` (7), `PaymentServiceTest` (4) |
+| `DashboardService`, `DashboardController`, `templates/dashboard.html` (C6, bonus) | Claude | Thymeleaf dashboard with the indicators of Appendix H | | `DashboardServiceTest`, `DashboardControllerTest` |
+| `BillingFlowIntegrationTest` (bonus) | Claude | Whole flow through HTTP: part → quote → work → invoice → payments → CLOSED | | `mvn test` |
+| `TestData` builders, `TestAccess` | Claude | Test builders for parts, quotes, invoices and a real AccessPolicy for tests | | Used by all C tests |
+| `docs/user-guide/parts-manager.md`, `quotes-and-billing.md`, `person-c.http`, `design-decisions-person-c.md` (C7) | Claude | Parts Manager guide, billing guide, request examples, design decisions | | Followed `person-c.http` against the running app |
+
+## Person D – Mechanic pay, integration, QA and documentation (Iciar)
+
+| Where in the code | Tool | What you asked for | What you changed | How you tested it |
+|---|---|---|---|---|
+| `docs/report/requirements.md`, `docs/diagrams/use-case.puml`, report skeleton, this log, contribution table (D1) | Claude | Requirements summary mapped from the main case to the workshop, use-case diagram, report structure | | Checked every feature and role against the project guide and the README endpoint list |

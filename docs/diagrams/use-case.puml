@@ -1,0 +1,102 @@
+@startuml use-case
+' Use-case diagram of the Car Repair Workshop system.
+' Render with the IntelliJ "PlantUML Integration" plugin or https://www.plantuml.com/plantuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+actor Receptionist as REC
+actor Mechanic as MEC
+actor "Parts manager" as PM
+actor Finance as FIN
+actor Admin as ADM
+actor "Scheduler\n(system)" as SYS
+
+rectangle "Car Repair Workshop" {
+  package "F1 Customers & vehicles" {
+    usecase "Register / update customer" as UC_CUS
+    usecase "Search customer" as UC_SEARCH
+    usecase "Register vehicle" as UC_VEH
+  }
+  package "F3 Appointments / F4 Reminders" {
+    usecase "Book appointment" as UC_BOOK
+    usecase "Reschedule / cancel\nappointment" as UC_RESCH
+    usecase "Check mechanic\noverlap" as UC_OVERLAP
+    usecase "Send reminder" as UC_REMIND
+  }
+  package "F2 Repair orders / F8 Locking" {
+    usecase "Open repair order" as UC_RO
+    usecase "Add / finish job\n(own specialty)" as UC_JOB
+    usecase "Assign mechanics" as UC_ASSIGN
+    usecase "Log hours" as UC_HOURS
+    usecase "Take / release\nedit lock" as UC_LOCK
+    usecase "Send \"car ready\" notice" as UC_READY
+  }
+  package "F5 Stock" {
+    usecase "Maintain parts catalogue" as UC_PART
+    usecase "Receive stock" as UC_STOCK
+    usecase "Use part on a job" as UC_USEPART
+    usecase "Reserve / release stock" as UC_RESERVE
+  }
+  package "F6 Quotes, invoices & payments" {
+    usecase "Make / send quote" as UC_QUOTE
+    usecase "Record quote approval" as UC_APPROVE
+    usecase "View estimate vs actual" as UC_COSTS
+    usecase "Issue invoice" as UC_INV
+    usecase "Record payment" as UC_PAY
+  }
+  package "F7 Mechanic pay / F9 Audit" {
+    usecase "Configure payment rule" as UC_RULE
+    usecase "Calculate mechanic pay" as UC_MPAY
+    usecase "Change hourly rate" as UC_RATE
+    usecase "View audit log" as UC_AUDIT
+    usecase "Write audit entry" as UC_WAUDIT
+  }
+  usecase "Link mechanic to user" as UC_LINK
+}
+
+REC --> UC_CUS
+REC --> UC_SEARCH
+REC --> UC_VEH
+REC --> UC_BOOK
+REC --> UC_RESCH
+REC --> UC_RO
+REC --> UC_ASSIGN
+REC --> UC_QUOTE
+REC --> UC_APPROVE
+REC --> UC_PAY
+
+MEC --> UC_JOB
+MEC --> UC_HOURS
+MEC --> UC_LOCK
+MEC --> UC_USEPART
+
+PM --> UC_PART
+PM --> UC_STOCK
+
+FIN --> UC_COSTS
+FIN --> UC_INV
+FIN --> UC_PAY
+FIN --> UC_RATE
+FIN --> UC_RULE
+FIN --> UC_MPAY
+
+ADM --> UC_LINK
+ADM --> UC_LOCK
+ADM --> UC_AUDIT
+
+SYS --> UC_REMIND
+SYS --> UC_READY
+
+UC_BOOK ..> UC_OVERLAP : <<include>>
+UC_RESCH ..> UC_OVERLAP : <<include>>
+UC_JOB ..> UC_LOCK : <<include>>
+UC_USEPART ..> UC_RESERVE : <<include>>
+UC_APPROVE ..> UC_RESERVE : <<include>>
+UC_INV ..> UC_COSTS : <<include>>
+UC_MPAY ..> UC_RULE : <<include>>
+UC_RATE ..> UC_WAUDIT : <<include>>
+UC_RULE ..> UC_WAUDIT : <<include>>
+UC_QUOTE ..> UC_WAUDIT : <<include>>
+UC_INV ..> UC_WAUDIT : <<include>>
+@enduml

@@ -131,7 +131,7 @@ This file is the shared implementation checklist for the remaining project work.
 
 ### Implementation tasks
 
-- [ ] **D1 – Requirements and report structure**
+- [x] **D1 – Requirements and report structure**
   - Produce the requirements summary, use-case diagram, report skeleton, AI usage log template, and contribution table.
   - Consolidate the individual AI logs and ensure each member describes what they changed and how they tested it.
 
