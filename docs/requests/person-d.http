@@ -1,0 +1,53 @@
+### Requests for Person D's features (mechanic pay, F7).
+### Open this file in IntelliJ IDEA and click the green arrow next to each request, in order.
+### Before: run person-a.http 1-3 and all of person-c.http, so RO-1001 is completed, invoiced and CLOSED.
+### Money: RO-1001 has 2 h of labour x 48.00 = 96.00 (45.00 rate: 90.00). Parts are not paid on.
+### Default rule: 60% -> 57.60 (54.00 with the 45.00 rate).
+
+### 1. The rule in use (the default from application.properties: "defaultRule": true)
+GET http://localhost:8080/api/mechanic-pay/rule
+
+### 2. Pay for one order -> 60% of the invoiced labour, split by hours between its mechanics
+GET http://localhost:8080/api/repair-orders/RO-1001/mechanic-pay
+X-User-Id: finance1
+
+### 3. Only finance and admin see the pay of an order -> 403
+GET http://localhost:8080/api/repair-orders/RO-1001/mechanic-pay
+X-User-Id: reception1
+
+### 4. An invalid rule is refused -> 400 "Percentage cannot be above 100"
+PUT http://localhost:8080/api/mechanic-pay/rule
+Content-Type: application/json
+X-User-Id: finance1
+
+{ "type": "PERCENTAGE", "value": 150 }
+
+### 5. A mechanic cannot change the rule -> 403
+PUT http://localhost:8080/api/mechanic-pay/rule
+Content-Type: application/json
+X-User-Id: engine1
+
+{ "type": "PERCENTAGE", "value": 90 }
+
+### 6. Finance switches to a fixed fee of 50.00 per order (audited)
+PUT http://localhost:8080/api/mechanic-pay/rule
+Content-Type: application/json
+X-User-Id: finance1
+
+{ "type": "FIXED_FEE", "value": 50 }
+
+### 7. Pay worksheet for the month (Appendix F): every eligible order and the total per mechanic
+GET http://localhost:8080/api/mechanic-pay?from=2026-12-01&to=2026-12-31
+X-User-Id: finance1
+
+### 8. A mechanic sees only their own pay (no dates = this month so far)
+GET http://localhost:8080/api/mechanic-pay
+X-User-Id: engine1
+
+### 9. ...and not a colleague's -> 403
+GET http://localhost:8080/api/mechanic-pay?mechanic=MEC-002
+X-User-Id: engine1
+
+### 10. An order that is not invoiced yet is not eligible -> 422 (use any order that is not INVOICED / CLOSED)
+GET http://localhost:8080/api/repair-orders/RO-1002/mechanic-pay
+X-User-Id: finance1

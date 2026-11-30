@@ -145,6 +145,18 @@ Validation errors also include `"fieldErrors": { "email": "Email is not valid" }
 Ready-made requests: `docs/requests/person-c.http`. Errors: 422 = not enough stock, cost above the quote,
 overpayment; 409 = second invoice, or two users changing the same part/invoice at once.
 
+## API implemented so far (Person D)
+
+| Method | URL | What it does |
+|---|---|---|
+| GET | `/api/mechanic-pay/rule` | The mechanic payment rule in use (default: 60% of the invoiced labour) |
+| PUT | `/api/mechanic-pay/rule` | Change it: `{"type": "PERCENTAGE", "value": 60}` or `{"type": "FIXED_FEE", "value": 50}` — FINANCE, ADMIN (audited) |
+| GET | `/api/repair-orders/{code}/mechanic-pay` | Pay for one completed **and** invoiced order, split by hours — FINANCE, ADMIN |
+| GET | `/api/mechanic-pay?from=&to=&mechanic=` | Pay worksheet for a period with totals per mechanic; a MECHANIC only sees their own |
+
+Ready-made requests: `docs/requests/person-d.http` (run `person-c.http` first). Errors: 400 = invalid rule
+(negative, zero, above 100%), 422 = order not completed and invoiced.
+
 ## For teammates: what Person A's code gives you
 
 - **Enums** (`model/enums`): `UserRole`, `Specialty`, `RepairOrderStatus` (with `canTransitionTo`),

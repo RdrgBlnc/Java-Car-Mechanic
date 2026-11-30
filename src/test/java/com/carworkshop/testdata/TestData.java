@@ -13,6 +13,7 @@ import com.carworkshop.model.EngineJob;
 import com.carworkshop.model.Invoice;
 import com.carworkshop.model.Mechanic;
 import com.carworkshop.model.PartUsage;
+import com.carworkshop.model.PaymentRuleSetting;
 import com.carworkshop.model.Quote;
 import com.carworkshop.model.RecordLock;
 import com.carworkshop.model.RepairJob;
@@ -21,6 +22,7 @@ import com.carworkshop.model.SparePart;
 import com.carworkshop.model.Vehicle;
 import com.carworkshop.model.WorkLog;
 import com.carworkshop.model.enums.AppointmentType;
+import com.carworkshop.model.enums.PaymentRuleType;
 import com.carworkshop.model.enums.RepairOrderStatus;
 import com.carworkshop.model.enums.Specialty;
 import com.carworkshop.model.enums.UserRole;
@@ -208,6 +210,20 @@ public final class TestData {
                 false, NOW, "finance1"), id);
         invoice.assignCode(BusinessCode.INVOICE.format(id));
         return invoice;
+    }
+
+    // ---------- Mechanic pay (Person D) ----------
+
+    /** Marks every job finished and the order COMPLETED at NOW (the order must be IN_PROGRESS with hours). */
+    public static RepairOrder finishWork(RepairOrder order) {
+        order.getJobs().forEach(RepairJob::markCompleted);
+        order.changeStatus(RepairOrderStatus.COMPLETED, NOW);
+        return order;
+    }
+
+    /** A saved payment rule setting, changed at NOW by "finance1". */
+    public static PaymentRuleSetting paymentRule(PaymentRuleType type, String value) {
+        return withId(new PaymentRuleSetting(type, new BigDecimal(value), NOW, "finance1"), 1L);
     }
 
     // ---------- Request DTOs ----------

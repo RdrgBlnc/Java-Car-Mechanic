@@ -30,6 +30,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -139,6 +140,11 @@ class BillingFlowIntegrationTest {
                 .andExpect(jsonPath("$.quotedTotal").value(115.0))
                 .andExpect(jsonPath("$.overQuote").value(false));
 
+        // F7: no mechanic pay while the order is only completed
+        send("finance1", get("/api/repair-orders/" + order + "/mechanic-pay"), null)
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value(containsString("not invoiced")));
+
         // C4: only finance invoices; the order becomes INVOICED
         send("reception1", post("/api/repair-orders/" + order + "/invoice"), null)
                 .andExpect(status().isForbidden());
@@ -146,6 +152,16 @@ class BillingFlowIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.totalAmount").value(115.0))
                 .andExpect(jsonPath("$.status").value("PENDING")), "$.code");
+
+        // F7: invoiced -> 60% of the 90.00 labour (parts are not paid on); an invalid rule is refused
+        send("finance1", get("/api/repair-orders/" + order + "/mechanic-pay"), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.eligibleAmount").value(90.0))
+                .andExpect(jsonPath("$.orderPay").value(54.0))
+                .andExpect(jsonPath("$.shares[0].hours").value(2.0));
+        send("finance1", put("/api/mechanic-pay/rule"), "{\"type\": \"PERCENTAGE\", \"value\": 150}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("above 100")));
 
         // Payments: 100 now, an overpayment is refused, the last 15 closes the order
         send("finance1", post("/api/invoices/" + invoice + "/payments"), "{\"amount\": 100, \"method\": \"CARD\"}")

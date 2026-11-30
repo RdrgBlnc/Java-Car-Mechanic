@@ -17,7 +17,7 @@ comes from; D10 assembles the final text and exports it to PDF.
 | 6 | Architecture and OOP design | `design-decisions-person-*.md` | to merge (D10) |
 | 7 | Design decisions | `design-decisions-person-a.md`, `-b.md`, `-c.md`, `-d.md` | D3, D10 |
 | 8 | Record locking and read-only policy | `locking-and-read-only.md` | done (B8) |
-| 9 | Money, quotes, invoices and mechanic pay | `design-decisions-person-c.md` + D3 | D3 |
+| 9 | Money, quotes, invoices and mechanic pay | `design-decisions-person-c.md` + `design-decisions-person-d.md` | done (D3) |
 | 10 | Exception handling and validation | this file | to write (D10) |
 | 11 | Testing summary | this file + JaCoCo report | D9 |
 | 12 | Known limitations and future work | this file | to write (D10) |
@@ -91,7 +91,7 @@ Coverage of the areas the guide requires:
 | Area | Normal case | Edge / error case |
 |---|---|---|
 | Cost calculations (estimate vs actual, balance) | `CostCalculatorTest`, `CostServiceTest` | over quote, overpayment (`InvoiceTest`, `PaymentServiceTest`) |
-| Mechanic payment rules | `PercentageRuleTest` (60% of 180 = 108.00), `FixedFeeRuleTest` | negative, zero and > 100% rates (`InvalidPaymentRuleException`); _D6: not completed / not invoiced_ |
+| Mechanic payment rules | `PercentageRuleTest` (60% of 180 = 108.00), `FixedFeeRuleTest` | negative, zero and > 100% rates (`InvalidPaymentRuleException`); `MechanicPayServiceTest`: completed but not invoiced, in progress, no invoice, split rounding |
 | Appointment conflicts | `AppointmentServiceTest` | overlap, touching slots, cancelled ignored |
 | Record locking | `RecordLockServiceTest` | locked by other, released, expired |
 | Role-based access | `AccessPolicyTest`, `RepairOrderServiceTest` | engine mechanic edits a bodywork job → 403 |

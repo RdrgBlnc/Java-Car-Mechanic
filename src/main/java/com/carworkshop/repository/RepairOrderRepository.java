@@ -33,4 +33,8 @@ public interface RepairOrderRepository extends JpaRepository<RepairOrder, Long> 
     /** For the "car ready" notice (F4): orders completed in a time window. */
     List<RepairOrder> findByStatusAndCompletedAtBetween(RepairOrderStatus status,
                                                         LocalDateTime from, LocalDateTime to);
+
+    /** Mechanic pay (F7): completed and invoiced orders whose work was completed in a period. */
+    List<RepairOrder> findByStatusInAndCompletedAtBetweenOrderByCompletedAtAsc(Collection<RepairOrderStatus> statuses,
+                                                                              LocalDateTime from, LocalDateTime to);
 }

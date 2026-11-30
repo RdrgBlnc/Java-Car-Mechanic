@@ -140,7 +140,7 @@ This file is the shared implementation checklist for the remaining project work.
   - Validate rates: reject negative values and percentages above 100% with `InvalidPaymentRuleException`.
   - Add tests for valid rates, negative rates, and values above 100%.
 
-- [ ] **D3 – F7 Mechanic pay**
+- [x] **D3 – F7 Mechanic pay**
   - Implement the mechanic-pay service.
   - Split shared-order pay by logged hours.
   - Allow payment only for orders that are completed and invoiced.
