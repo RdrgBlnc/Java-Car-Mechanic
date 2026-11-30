@@ -42,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * Expected money: 2 h x 45.00 = 90.00 labour + 2 x 12.50 = 25.00 parts = 115.00.
  */
-@SpringBootTest(properties = "workshop.seed-users=false")
+@SpringBootTest(properties = {"workshop.seed-users=false", "workshop.demo-data=false"})
 @AutoConfigureMockMvc
 @Transactional
 class BillingFlowIntegrationTest {

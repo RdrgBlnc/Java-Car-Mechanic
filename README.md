@@ -27,6 +27,23 @@ Then open:
 - Demo users for the `X-User-Id` header: `admin1`, `reception1`, `finance1`, `parts1`, `engine1`, `body1`, `electric1`
 - H2 console: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:carworkshop`, user `sa`, no password)
 
+## Demo data
+
+Loaded at start-up by `config/DataLoader` (invented data only):
+
+| What | Demo data |
+|---|---|
+| Users (one per role) | `admin1` ADMIN, `reception1` RECEPTIONIST, `finance1` FINANCE, `parts1` PARTS_MANAGER, `engine1` / `body1` / `electric1` MECHANIC |
+| Customers | John Smith (CUS-0001) with a Seat Leon (VEH-0001, 1234ABC) and a Toyota Corolla (VEH-0002, 5678DEF); Mary Jones (CUS-0002) with a Renault Clio |
+| Mechanics | MEC-001 Michael Brown (ENGINE, 45.00/h, `engine1`), MEC-002 Sara Lopez (BODYWORK, 40.00/h, `body1`), MEC-003 Ivan Ruiz (ELECTRICAL, 42.00/h, `electric1`) |
+| Spare parts | 11 parts (PRT-0001...); timing belt kit and H7 bulb are below their reorder level |
+| Appointments | Today 09:00 John / MEC-001 and 11:30 Mary / MEC-003 (confirmed), tomorrow 10:00 John / MEC-002 (pending: gets a reminder) |
+| RO-1001 | John's Seat, **IN_PROGRESS**: engine job (brakes, MEC-001) + bodywork job (rear bumper, MEC-002), quote QUO-0001 approved (332.50), parts reserved, 1.5 h logged |
+| RO-1002 | John's Toyota, **INVOICED**: engine 3 h + bodywork 1 h = 175.00 labour + 107.50 parts = 282.50 (INV-0001), 200.00 paid, **82.50 outstanding**; mechanic pay 60% = 105.00 → 78.75 / 26.25 |
+
+Start without it (users only) to follow `docs/requests/*.http` from CUS-0001:
+`java -jar target/Team10_CarWorkshop.jar --workshop.demo-data=false`.
+
 ## Tests and coverage
 
 ```bash
@@ -185,8 +202,8 @@ Ready-made requests: `docs/requests/person-d.http` (run `person-c.http` first). 
 - **Permissions** (`security/AccessPolicy`): `requireAnyRole(UserRole.FINANCE, ...)` returns the current
   `AppUser` or throws 403; `requireCurrentMechanic()`, `requireCanWorkOn(job)` for the specialty rule.
 - **Demo users**: `admin1`, `reception1`, `finance1`, `parts1`, `engine1`, `body1`, `electric1` are created
-  at start-up by `config/DemoUserSeeder` (`workshop.seed-users=true`), temporary until the DataLoader (D5).
-  Mechanics are linked to their user with `PUT /api/mechanics/{code}/user`.
+  at start-up by `config/DataLoader` (`workshop.seed-users=true`); the demo mechanics are already linked.
+  Other mechanics are linked to their user with `PUT /api/mechanics/{code}/user`.
 - **Repair orders**: `repairOrderService.getOrder(code)`; to change the status from another service
   (e.g. INVOICED, CLOSED) call `repairOrderService.transition(order, target, username)`.
 - **Hours and costs**: `WorkLog.getLabourCost()` (hours × rate), `RepairJob.getTotalHours()`,

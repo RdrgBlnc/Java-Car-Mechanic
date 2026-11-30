@@ -71,6 +71,25 @@ reading can never change an entry. `GET /api/audit` takes optional filters that 
 - An order's audit ids are collected from its quotes, invoice and payments when the query runs, so new
   record types that belong to an order need one line in `AuditLogService.orderFilter`.
 
+## Demo data (D5)
+
+- `config/DataLoader` replaces Person B's temporary `DemoUserSeeder` (same users, same
+  `workshop.seed-users` property) and adds the workshop data (`workshop.demo-data`, on by default). The
+  scenario follows the brief: one customer with several "cases" (John Smith, two cars), two specialties
+  on one order, and numbers that reproduce Appendix E (charged ≠ paid ≠ outstanding) and Appendix F
+  (60% pay, split by hours).
+- RO-1001 is left IN_PROGRESS on purpose, so the demo can show the lock, the specialty rule, logging hours,
+  the over-quote warning, invoicing and payments live; RO-1002 is already invoiced so mechanic pay, the
+  outstanding balance, the audit log and the dashboard have data from the first second.
+- The services check the current user's role and there is no user at start-up, so the loader uses the
+  entities and repositories directly. The entities still validate every value, and the loader does what
+  the services would (reserve parts on approval, audit entries for orders, quotes, invoice and payment).
+- **No duplicates**: users are created only when missing; workshop data only when there are no customers.
+  H2 starts empty on every run (`create-drop`), so in practice it loads once per start.
+- Integration tests that build their own data switch it off (`workshop.seed-users=false`,
+  `workshop.demo-data=false`); `DemoDataIntegrationTest` starts the whole app with it on, on its own
+  in-memory database.
+
 ## Limitations
 
 - Pay is calculated, not stored: there is no "paid to the mechanic" record yet, and the worksheet always

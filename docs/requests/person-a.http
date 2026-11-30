@@ -1,4 +1,6 @@
 ### Requests for Person A's features.
+### Start the app WITHOUT the demo data so the codes match (CUS-0001, MEC-001, RO-1001...):
+###   java -jar target/Team10_CarWorkshop.jar --workshop.demo-data=false
 ### Open this file in IntelliJ IDEA and click the green arrow next to each request.
 ### Run them in order: each one uses the IDs created by the previous ones.
 ### Change the dates to the future if needed.

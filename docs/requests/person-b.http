@@ -1,4 +1,6 @@
 ### Requests for Person B's features: repair orders, roles, locking, reminders.
+### Start the app WITHOUT the demo data so the codes match (CUS-0001, MEC-001, RO-1001...):
+###   java -jar target/Team10_CarWorkshop.jar --workshop.demo-data=false
 ### Open this file in IntelliJ IDEA and click the green arrow next to each request.
 ###
 ### BEFORE: start the app on a fresh database and run requests 1-3 of person-a.http

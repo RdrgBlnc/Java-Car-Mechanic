@@ -1,4 +1,6 @@
 ### Requests for Person C's features (spare parts, quotes, invoices, payments).
+### Start the app WITHOUT the demo data so the codes match (CUS-0001, MEC-001, RO-1001...):
+###   java -jar target/Team10_CarWorkshop.jar --workshop.demo-data=false
 ### Open this file in IntelliJ IDEA and click the green arrow next to each request, in order.
 ### Before: run requests 1-3 of person-a.http (customer CUS-0001, vehicle VEH-0001, mechanic MEC-001)
 ### and link the mechanic to its user:  PUT /api/mechanics/MEC-001/user  {"username": "engine1"}  as admin1.

@@ -61,9 +61,10 @@ permission is never granted by accident. Refusals are `UnauthorizedActionExcepti
 
 ## Temporary demo users
 
-`DemoUserSeeder` creates `admin1`, `reception1`, `finance1`, `parts1`, `engine1`, `body1`,
-`electric1` at start-up (`workshop.seed-users=true`) so the header works before the DataLoader
-(D5). Person D can move them into the DataLoader and delete the class.
+`DemoUserSeeder` created `admin1`, `reception1`, `finance1`, `parts1`, `engine1`, `body1`,
+`electric1` at start-up (`workshop.seed-users=true`) so the header worked before the DataLoader
+(D5). **Update (D5):** the users moved into `config/DataLoader` (same usernames, same property) and
+the seeder was deleted.
 
 ## Removing a job added by mistake
 

@@ -152,7 +152,7 @@ This file is the shared implementation checklist for the remaining project work.
   - Add a read-only controller/service and suitable DTOs.
   - Preserve the existing audit records and `AuditService` write behavior.
 
-- [ ] **D5 – Demo data**
+- [x] **D5 – Demo data**
   - Add `DataLoader` demo data: one customer with two cars, an engine mechanic, a bodywork technician, approximately ten parts, one order with engine and bodywork jobs, and one user per role.
   - Ensure startup data is safe for the in-memory database and does not create duplicates in repeated application contexts/tests.
 
