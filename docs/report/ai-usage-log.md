@@ -62,3 +62,4 @@ agreeing, has no secrets and no SQL built from strings.
 | Where in the code | Tool | What you asked for | What you changed | How you tested it |
 |---|---|---|---|---|
 | `docs/report/requirements.md`, `docs/diagrams/use-case.puml`, report skeleton, this log, contribution table (D1) | Claude | Requirements summary mapped from the main case to the workshop, use-case diagram, report structure | | Checked every feature and role against the project guide and the README endpoint list |
+| `service/pricing/PaymentRule`, `PercentageRule`, `FixedFeeRule` (D2) | Claude | Strategy interface with a percentage rule and a fixed-fee rule in plain Java, BigDecimal, rejecting negative rates and rates above 100% with `InvalidPaymentRuleException` | | `PercentageRuleTest` (14), `FixedFeeRuleTest` (7); switched the rounding to `DOWN` on purpose and `calculate_roundsHalfUpToTwoDecimals` failed |

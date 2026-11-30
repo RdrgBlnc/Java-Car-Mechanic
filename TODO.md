@@ -135,7 +135,7 @@ This file is the shared implementation checklist for the remaining project work.
   - Produce the requirements summary, use-case diagram, report skeleton, AI usage log template, and contribution table.
   - Consolidate the individual AI logs and ensure each member describes what they changed and how they tested it.
 
-- [ ] **D2 – Payment rules**
+- [x] **D2 – Payment rules**
   - Add plain-Java `PaymentRule`, `PercentageRule`, and `FixedFeeRule` using `BigDecimal`.
   - Validate rates: reject negative values and percentages above 100% with `InvalidPaymentRuleException`.
   - Add tests for valid rates, negative rates, and values above 100%.
