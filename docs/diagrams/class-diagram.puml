@@ -1,0 +1,363 @@
+@startuml class-diagram
+' UML class diagram of the domain model (package com.carworkshop.model).
+' Getters, codes' assignCode(...) and validation helpers are left out to keep it readable.
+' Render with the IntelliJ "PlantUML Integration" plugin or https://www.plantuml.com/plantuml
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+
+package "People" {
+  class AppUser {
+    - id : Long
+    - username : String {unique}
+    - fullName : String
+    - role : UserRole
+    - active : boolean
+    + changeRole(role)
+    + hasRole(role) : boolean
+    + deactivate()
+  }
+
+  class Customer {
+    - id : Long
+    - code : String {CUS-0001}
+    - firstName : String
+    - lastName : String
+    - phone : String
+    - email : String
+    - address : String
+    - notes : String
+    - registrationDate : LocalDate
+    + updateContactDetails(...)
+  }
+
+  class Vehicle {
+    - id : Long
+    - code : String {VEH-0001}
+    - licensePlate : String {unique}
+    - brand : String
+    - model : String
+    - manufactureYear : int
+    - vin : String
+    - mileageKm : int
+    + {static} normalizePlate(plate) : String
+    + updateMileage(km)
+  }
+
+  class Mechanic {
+    - id : Long
+    - code : String {MEC-001}
+    - firstName : String
+    - lastName : String
+    - specialty : Specialty
+    - hourlyRate : BigDecimal
+    - active : boolean
+    + linkUser(user)
+    + hasSpecialty(specialty) : boolean
+    + changeHourlyRate(rate)
+  }
+}
+
+package "Scheduling" {
+  class Appointment {
+    - id : Long
+    - code : String {APT-1001}
+    - startTime : LocalDateTime
+    - durationMinutes : int
+    - type : AppointmentType
+    - status : AppointmentStatus
+    - notes : String
+    + overlapsWith(otherStart, otherEnd) : boolean
+    + reschedule(start, minutes)
+    + changeStatus(status)
+  }
+}
+
+package "Repair work" {
+  class RepairOrder {
+    - id : Long
+    - code : String {RO-1001}
+    - problemDescription : String
+    - status : RepairOrderStatus
+    - openedAt : LocalDateTime
+    - openedBy : String
+    - completedAt : LocalDateTime
+    + addJob(job)
+    + removeJob(job)
+    + changeStatus(target, now)
+    + allJobsCompleted() : boolean
+    + getTotalHours() : BigDecimal
+    + getHoursByMechanic() : Map<String, BigDecimal>
+  }
+
+  abstract class RepairJob {
+    - id : Long
+    - description : String
+    - estimatedHours : BigDecimal
+    - completed : boolean
+    + {abstract} getRequiredSpecialty() : Specialty
+    + assignMechanic(mechanic)
+    + logWork(mechanic, hours, date, notes, ...) : WorkLog
+    + markCompleted()
+    + reopen()
+    + hasRecordedWork() : boolean
+  }
+
+  class EngineJob {
+    - component : String
+  }
+  class BodyworkJob {
+    - bodyArea : String
+    - paintRequired : Boolean
+  }
+  class ElectricalJob {
+    - electricalSystem : String
+    - faultCode : String
+  }
+
+  class WorkLog {
+    - id : Long
+    - hours : BigDecimal
+    - workDate : LocalDate
+    - notes : String
+    - loggedAt : LocalDateTime
+    - loggedBy : String
+  }
+}
+
+package "Parts" {
+  class SparePart {
+    - id : Long
+    - code : String {PRT-0001}
+    - partNumber : String {unique}
+    - name : String
+    - unitPrice : BigDecimal
+    - stockQuantity : int
+    - reservedQuantity : int
+    - reorderLevel : int
+    - active : boolean
+    - version : long
+    + getAvailableQuantity() : int
+    + addStock(qty)
+    + reserve(qty)
+    + releaseReservation(qty)
+    + consumeReserved(qty)
+    + isLowStock() : boolean
+  }
+
+  class PartUsage {
+    - id : Long
+    - quantity : int
+    - unitPrice : BigDecimal
+    - status : PartUsageStatus
+    - addedAt : LocalDateTime
+    - addedBy : String
+    + reserve(now)
+    + consume(now)
+    + release(now)
+  }
+}
+
+package "Money" {
+  class Quote {
+    - id : Long
+    - code : String {QUO-0001}
+    - labourAmount : BigDecimal
+    - partsAmount : BigDecimal
+    - status : QuoteStatus
+    - createdAt / sentAt / decidedAt
+    - decidedBy : String
+    + getTotalAmount() : BigDecimal
+    + recalculate(labour, parts)
+    + send(now)
+    + approve(now, by)
+    + reject(now, by, reason)
+  }
+
+  class Invoice {
+    - id : Long
+    - code : String {INV-0001}
+    - labourAmount : BigDecimal
+    - partsAmount : BigDecimal
+    - quotedAmount : BigDecimal
+    - overQuoteAccepted : boolean
+    - paidAmount : BigDecimal
+    - status : PaymentStatus
+    - issuedAt : LocalDateTime
+    - version : long
+    + getTotalAmount() : BigDecimal
+    + getOutstandingAmount() : BigDecimal
+    + registerPayment(amount, method, ref, at, by) : Payment
+  }
+
+  class Payment {
+    - id : Long
+    - code : String {PAY-0001}
+    - amount : BigDecimal
+    - method : PaymentMethod
+    - reference : String
+    - paidAt : LocalDateTime
+    - receivedBy : String
+  }
+
+  class PaymentRuleSetting {
+    - id : Long
+    - type : PaymentRuleType
+    - value : BigDecimal
+    - changedAt : LocalDateTime
+    - changedBy : String
+    - version : long
+    + change(type, value, at, by)
+    + toRule() : PaymentRule
+  }
+}
+
+package "Cross-cutting records" {
+  class AuditEntry {
+    - id : Long
+    - entityType : String
+    - entityId : String
+    - action : AuditAction
+    - fieldName : String
+    - oldValue : String
+    - newValue : String
+    - performedBy : String
+    - performedAt : LocalDateTime
+  }
+
+  class RecordLock {
+    - id : Long
+    - recordType : String
+    - recordId : String
+    - lockedBy : String
+    - acquiredAt : LocalDateTime
+    - expiresAt : LocalDateTime
+    - version : long
+    + blocks(username, now) : boolean
+    + renew(now, timeout)
+    + takeOver(username, now, timeout)
+  }
+
+  class NotificationLog {
+    - id : Long
+    - type : NotificationType
+    - referenceCode : String
+    - recipientName : String
+    - contact : String
+    - subject : String
+    - message : String
+    - sentAt : LocalDateTime
+  }
+}
+
+package "Enums (model.enums)" {
+  enum UserRole {
+    RECEPTIONIST
+    MECHANIC
+    PARTS_MANAGER
+    FINANCE
+    ADMIN
+  }
+  enum Specialty {
+    ENGINE
+    BODYWORK
+    ELECTRICAL
+  }
+  enum RepairOrderStatus {
+    OPEN
+    QUOTED
+    APPROVED
+    IN_PROGRESS
+    COMPLETED
+    INVOICED
+    CLOSED
+    CANCELLED
+    + canTransitionTo(target) : boolean
+    + acceptsWork() : boolean
+  }
+  enum AppointmentStatus {
+    PENDING
+    CONFIRMED
+    COMPLETED
+    CANCELLED
+    MISSED
+    + blocksTimeSlot() : boolean
+    + canTransitionTo(target) : boolean
+  }
+  enum QuoteStatus {
+    DRAFT
+    SENT
+    APPROVED
+    REJECTED
+  }
+  enum PartUsageStatus {
+    PLANNED
+    RESERVED
+    CONSUMED
+    RELEASED
+  }
+  enum PaymentStatus {
+    PENDING
+    PARTIALLY_PAID
+    PAID
+  }
+  enum PaymentRuleType {
+    PERCENTAGE
+    FIXED_FEE
+    + toRule(value) : PaymentRule
+  }
+}
+
+' --- relationships (multiplicities as in the JPA mapping) ---
+Customer "1" *-- "0..*" Vehicle : owns >
+Mechanic "0..1" -- "0..1" AppUser : logs in as >
+
+Appointment "0..*" --> "1" Customer
+Appointment "0..*" --> "1" Vehicle
+Appointment "0..*" --> "1" Mechanic
+
+RepairOrder "0..*" --> "1" Vehicle
+RepairOrder "0..*" --> "0..1" Appointment : created from >
+RepairOrder "1" *-- "0..*" RepairJob : jobs >
+
+RepairJob <|-- EngineJob
+RepairJob <|-- BodyworkJob
+RepairJob <|-- ElectricalJob
+RepairJob "0..*" -- "0..*" Mechanic : assigned >
+RepairJob "1" *-- "0..*" WorkLog : workLogs >
+WorkLog "0..*" --> "1" Mechanic : by >
+
+PartUsage "0..*" --> "1" RepairJob
+PartUsage "0..*" --> "1" SparePart
+
+Quote "0..*" --> "1" RepairOrder
+Invoice "0..1" --> "1" RepairOrder : bills >
+Invoice "0..*" --> "1" Quote : approved quote >
+Invoice "1" *-- "0..*" Payment : payments >
+
+AppUser ..> UserRole
+Mechanic ..> Specialty
+RepairOrder ..> RepairOrderStatus
+Appointment ..> AppointmentStatus
+Quote ..> QuoteStatus
+PartUsage ..> PartUsageStatus
+Invoice ..> PaymentStatus
+PaymentRuleSetting ..> PaymentRuleType
+
+note bottom of AuditEntry
+  No foreign keys on purpose: entityType + entityId
+  (business code) point to any record, and the log
+  survives if the record is deleted.
+end note
+
+note bottom of RecordLock
+  One lock per (recordType, recordId).
+  Expires after workshop.lock.timeout.
+end note
+
+note right of PaymentRuleSetting
+  At most one row: the current mechanic pay rule.
+  No row = default from application.properties.
+end note
+@enduml

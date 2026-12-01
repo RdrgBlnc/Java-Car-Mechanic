@@ -166,7 +166,7 @@ This file is the shared implementation checklist for the remaining project work.
   - Add Spring Security login and role enforcement at the very end, after the header-to-`UserContext` integration is stable.
   - Update the temporary current-user decision report when Spring Security replaces the header.
 
-- [ ] **D8 – Diagrams and schema**
+- [x] **D8 – Diagrams and schema**
   - Produce UML class and ER diagrams.
   - Document the final schema, relationships, statuses, and key constraints.
 

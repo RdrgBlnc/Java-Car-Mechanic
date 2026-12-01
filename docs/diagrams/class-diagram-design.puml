@@ -1,0 +1,199 @@
+@startuml class-diagram-design
+' UML class diagram of the design: layers, interfaces and the patterns we use.
+' Entities are drawn without members here; see class-diagram.puml for the domain model.
+' Render with the IntelliJ "PlantUML Integration" plugin or https://www.plantuml.com/plantuml
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "controller (REST, /api/...)" {
+  class RepairOrderController
+  class InvoiceController
+  class MechanicPayController
+  class AuditLogController
+  class "... 10 more controllers" as OtherControllers
+}
+
+package "security" {
+  interface UserContext {
+    + {static} SYSTEM_USER = "system"
+    + currentUsername() : String
+    + isSystem() : boolean
+  }
+  class HeaderUserContext {
+    reads X-User-Id
+  }
+  class AccessPolicy {
+    + requireCurrentUser() : AppUser
+    + requireAnyRole(roles...) : AppUser
+    + requireCurrentMechanic() : Mechanic
+    + requireCanWorkOn(job) : Mechanic
+  }
+  UserContext <|.. HeaderUserContext
+  AccessPolicy --> UserContext
+}
+
+package "service" {
+  class RepairOrderService
+  class QuoteService
+  class PartUsageService {
+    + onOrderStatusChanged(RepairOrderStatusChanged)
+    + onJobRemoving(RepairJobRemoving)
+  }
+  class InvoiceService
+  class PaymentService
+  class CostService
+  class CostCalculator {
+    + estimatedLabour(order) : BigDecimal
+    + actualLabour(order) : BigDecimal
+    + actualParts(usages) : BigDecimal
+  }
+  class MechanicPayService {
+    + getCurrentRule() : PaymentRuleSetting
+    + changeRule(type, value)
+    + calculateForOrder(code) : MechanicPayResponse
+    + statement(from, to, mechanic) : MechanicPayStatementResponse
+    + {static} splitByHours(pay, hours) : Map<Mechanic, BigDecimal>
+  }
+  class AuditService {
+    + record(...)
+    + recordCreation(...)
+    + recordFieldChange(...) : Optional<AuditEntry>
+    + recordStatusChange(...)
+  }
+  class AuditLogService {
+    + search(AuditQuery) : AuditLogResponse
+  }
+  class RecordLockService {
+    + acquire(type, id) : LockStatus
+    + release(type, id)
+    + requireNotLockedByOthers(type, id, user)
+  }
+
+  package "pricing (Strategy)" {
+    interface PaymentRule {
+      + calculate(eligibleAmount) : BigDecimal
+      + describe() : String
+    }
+    class PercentageRule <<record>> {
+      percentage : BigDecimal
+    }
+    class FixedFeeRule <<record>> {
+      fee : BigDecimal
+    }
+    PaymentRule <|.. PercentageRule
+    PaymentRule <|.. FixedFeeRule
+  }
+
+  package "notification" {
+    class NotificationService {
+      + sendAppointmentReminders() : int
+      + notifyCarReady(order) : boolean
+    }
+    class NotificationDispatcher {
+      + dispatch(notification) : boolean
+    }
+    interface NotificationSender {
+      + channel() : String
+      + send(notification)
+    }
+    class ConsoleSender
+    class DbLogSender
+    class Notification <<record>>
+    NotificationSender <|.. ConsoleSender
+    NotificationSender <|.. DbLogSender
+    NotificationService --> NotificationDispatcher
+    NotificationDispatcher o--> "1..*" NotificationSender : every bean
+    NotificationDispatcher ..> Notification
+  }
+
+  package "event (Observer)" {
+    class RepairOrderStatusChanged <<record>>
+    class RepairJobRemoving <<record>>
+  }
+}
+
+package "repository (Spring Data JPA)" {
+  interface RepairOrderRepository
+  interface InvoiceRepository
+  interface PaymentRuleSettingRepository
+  interface AuditEntryRepository {
+    JpaSpecificationExecutor
+  }
+  interface "... 13 more repositories" as OtherRepos
+}
+
+package "model" {
+  class RepairOrder
+  abstract class RepairJob
+  class Invoice
+  class PaymentRuleSetting
+  class AuditEntry
+  RepairJob <|-- EngineJob
+  RepairJob <|-- BodyworkJob
+  RepairJob <|-- ElectricalJob
+}
+
+package "config" {
+  class DataLoader <<ApplicationRunner>>
+  class SchedulingConfig
+}
+
+' controllers -> services
+RepairOrderController --> RepairOrderService
+InvoiceController --> InvoiceService
+MechanicPayController --> MechanicPayService
+AuditLogController --> AuditLogService
+
+' services -> services / repositories
+RepairOrderService --> AccessPolicy
+RepairOrderService --> AuditService
+RepairOrderService --> RecordLockService
+RepairOrderService --> NotificationService : car ready
+RepairOrderService --> RepairOrderRepository
+RepairOrderService ..> RepairOrderStatusChanged : publishes
+RepairOrderService ..> RepairJobRemoving : publishes
+PartUsageService ..> RepairOrderStatusChanged : listens
+PartUsageService ..> RepairJobRemoving : listens
+QuoteService --> CostCalculator
+InvoiceService --> CostCalculator
+InvoiceService --> InvoiceRepository
+PaymentService --> InvoiceService
+CostService --> CostCalculator
+
+MechanicPayService --> RepairOrderService
+MechanicPayService --> InvoiceRepository
+MechanicPayService --> PaymentRuleSettingRepository
+MechanicPayService --> AccessPolicy
+MechanicPayService --> AuditService
+MechanicPayService ..> PaymentRule : uses
+PaymentRuleSetting ..> PaymentRule : toRule()
+
+AuditLogService --> AuditEntryRepository
+AuditLogService --> RepairOrderService
+AuditService --> AuditEntryRepository
+
+RepairOrderRepository ..> RepairOrder
+InvoiceRepository ..> Invoice
+PaymentRuleSettingRepository ..> PaymentRuleSetting
+AuditEntryRepository ..> AuditEntry
+
+SchedulingConfig ..> NotificationService : @Scheduled reminders
+SchedulingConfig ..> RecordLockService : @Scheduled lock clean-up
+DataLoader ..> OtherRepos : demo data
+
+note right of PaymentRule
+  Strategy: Finance changes the rule at run time
+  (PUT /api/mechanic-pay/rule) without touching
+  MechanicPayService.
+end note
+
+note bottom of NotificationSender
+  Adding a channel (e-mail, SMS) = one new class.
+end note
+
+note bottom of UserContext
+  D7: Spring Security replaces HeaderUserContext
+  with another implementation; services do not change.
+end note
+@enduml
