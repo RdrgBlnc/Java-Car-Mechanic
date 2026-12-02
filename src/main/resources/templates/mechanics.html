@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Mechanics')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav('mechanics')}"></nav>
+<main>
+    <h1>Mechanics</h1>
+
+    <p class="empty" th:if="${mechanics.isEmpty()}">No active mechanics.</p>
+    <table th:unless="${mechanics.isEmpty()}">
+        <thead><tr><th>Code</th><th>Name</th><th>Specialty</th><th>Hourly rate</th><th>Login</th><th></th></tr></thead>
+        <tbody>
+        <tr th:each="m : ${mechanics}">
+            <td th:text="${m.code}">MEC-001</td>
+            <td th:text="${m.fullName}">Michael Brown</td>
+            <td><span class="badge" th:text="${m.specialty.label}">Engine and mechanics</span></td>
+            <td class="number" th:text="${m.hourlyRate} + ' EUR'">45.00 EUR</td>
+            <td th:text="${m.user} ? ${m.user.username} : '—'">engine1</td>
+            <td><a th:href="@{/appointments(mechanic=${m.code})}">Today's appointments</a></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

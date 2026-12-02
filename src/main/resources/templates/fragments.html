@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!-- Shared pieces of every page: <head>, navigation bar and footer. -->
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · Car Repair Workshop'">Car Repair Workshop</title>
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}" href="../static/css/dashboard.css">
+</head>
+<body>
+
+<nav class="topnav" th:fragment="nav(active)">
+    <div class="topnav-inner">
+        <a class="brand" th:href="@{/dashboard}">Car Repair Workshop</a>
+        <div class="navlinks">
+            <a th:href="@{/dashboard}" th:classappend="${active == 'dashboard'} ? 'active'">Dashboard</a>
+            <a th:href="@{/customers}" th:classappend="${active == 'customers'} ? 'active'">Customers</a>
+            <a th:href="@{/appointments}" th:classappend="${active == 'appointments'} ? 'active'">Appointments</a>
+            <a th:href="@{/repair-orders}" th:classappend="${active == 'orders'} ? 'active'">Repair orders</a>
+            <a th:href="@{/parts}" th:classappend="${active == 'parts'} ? 'active'">Spare parts</a>
+            <a th:href="@{/invoices}" th:classappend="${active == 'invoices'} ? 'active'">Invoices</a>
+            <a th:href="@{/mechanics}" th:classappend="${active == 'mechanics'} ? 'active'">Mechanics</a>
+        </div>
+    </div>
+</nav>
+
+<footer th:fragment="footer">
+    Read-only pages. Changes are made through the REST API under <code>/api</code> with the
+    <code>X-User-Id</code> header (see <code>docs/demo/demo.http</code>)
+    &middot; <a th:href="@{/h2-console}">Database console</a>
+</footer>
+
+</body>
+</html>

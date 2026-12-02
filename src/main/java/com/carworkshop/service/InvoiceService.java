@@ -28,6 +28,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * C4 invoices: the bill for a COMPLETED repair order, with the ACTUAL costs.
@@ -117,6 +118,12 @@ public class InvoiceService {
         RepairOrder order = repairOrderService.getOrder(orderCode);
         return invoiceRepository.findByRepairOrder_Id(order.getId())
                 .orElseThrow(() -> new InvoiceNotFoundException("for repair order " + orderCode));
+    }
+
+    /** The order's invoice, if it has one (for pages that show "not invoiced yet"). */
+    @Transactional(readOnly = true)
+    public Optional<Invoice> findInvoiceForOrder(RepairOrder order) {
+        return invoiceRepository.findByRepairOrder_Id(order.getId());
     }
 
     /** All invoices, newest first; or only the ones still (partly) unpaid, oldest first. */

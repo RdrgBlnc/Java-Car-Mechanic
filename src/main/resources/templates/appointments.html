@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Appointments')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav('appointments')}"></nav>
+<main>
+    <h1>Appointments <span class="code" th:text="${#temporals.format(date, 'EEEE dd/MM/yyyy')}">Tuesday 01/12/2026</span></h1>
+
+    <form class="filters" method="get" th:action="@{/appointments}">
+        <a class="button secondary" th:href="@{/appointments(date=${previousDay}, mechanic=${mechanic})}">&larr; Previous day</a>
+        <input type="date" name="date" th:value="${date}">
+        <select name="mechanic">
+            <option value="">All mechanics</option>
+            <option th:each="m : ${mechanics}" th:value="${m.code}" th:text="${m.fullName + ' (' + m.specialty + ')'}"
+                    th:selected="${m.code == mechanic}">Michael Brown (ENGINE)</option>
+        </select>
+        <button type="submit" class="button">Show</button>
+        <a class="button secondary" th:href="@{/appointments}">Today</a>
+        <a class="button secondary" th:href="@{/appointments(date=${nextDay}, mechanic=${mechanic})}">Next day &rarr;</a>
+    </form>
+
+    <p class="empty" th:if="${appointments.isEmpty()}">No appointments on this day.</p>
+    <table th:unless="${appointments.isEmpty()}">
+        <thead>
+        <tr><th>Code</th><th>Time</th><th>Customer</th><th>Vehicle</th><th>Mechanic</th><th>Type</th><th>Status</th><th>Notes</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="a : ${appointments}">
+            <td th:text="${a.code}">APT-1001</td>
+            <td th:text="${#temporals.format(a.startTime, 'HH:mm') + ' – ' + #temporals.format(a.endTime, 'HH:mm')}">10:00 – 11:00</td>
+            <td><a th:href="@{/customers/{code}(code=${a.customer.code})}" th:text="${a.customer.fullName}">John Smith</a></td>
+            <td th:text="${a.vehicle.licensePlate}">1234ABC</td>
+            <td th:text="${a.mechanic.fullName}">Michael Brown</td>
+            <td th:text="${a.type}">INSPECTION</td>
+            <td><span class="badge" th:text="${a.status}">CONFIRMED</span></td>
+            <td th:text="${a.notes}">Brakes squeal</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <p class="hint">To book an appointment: <code>POST /api/appointments</code> as <code>reception1</code>
+        (request 1.7 in <code>docs/demo/demo.http</code>).</p>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

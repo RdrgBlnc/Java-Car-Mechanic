@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Spare parts')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav('parts')}"></nav>
+<main>
+    <h1>Spare parts <span class="code" th:if="${lowStock}">low on stock</span></h1>
+
+    <form class="filters" method="get" th:action="@{/parts}">
+        <input type="search" name="search" th:value="${search}" placeholder="Part name">
+        <button type="submit" class="button">Search</button>
+        <a class="button secondary" th:href="@{/parts}">All parts</a>
+        <a class="button secondary" th:href="@{/parts(lowStock=true)}">Low on stock only</a>
+    </form>
+
+    <p class="empty" th:if="${parts.isEmpty()}">No parts found.</p>
+    <table th:unless="${parts.isEmpty()}">
+        <thead>
+        <tr><th>Code</th><th>Part number</th><th>Name</th><th>Unit price</th><th>In stock</th><th>Reserved</th><th>Available</th><th>Reorder at</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="p : ${parts}" th:classappend="${p.lowStock} ? 'row-alert'">
+            <td th:text="${p.code}">PRT-0001</td>
+            <td th:text="${p.partNumber}">BOSCH-0986494</td>
+            <td th:text="${p.name}">Brake pads (front)</td>
+            <td class="number" th:text="${p.unitPrice} + ' EUR'">12.50 EUR</td>
+            <td class="number" th:text="${p.stockQuantity}">10</td>
+            <td class="number" th:text="${p.reservedQuantity}">2</td>
+            <td class="number">
+                <span th:text="${p.availableQuantity}">8</span>
+                <span class="badge alert" th:if="${p.lowStock}">LOW</span>
+            </td>
+            <td class="number" th:text="${p.reorderLevel}">2</td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

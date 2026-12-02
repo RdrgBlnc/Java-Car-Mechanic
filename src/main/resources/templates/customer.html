@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(${customer.fullName})}"></head>
+<body>
+<nav th:replace="~{fragments :: nav('customers')}"></nav>
+<main>
+    <p class="breadcrumb"><a th:href="@{/customers}">&larr; All customers</a></p>
+    <h1><span th:text="${customer.fullName}">John Smith</span> <span class="code" th:text="${customer.code}">CUS-0001</span></h1>
+
+    <section class="details">
+        <div><span class="label">Phone</span><span th:text="${customer.phone}">+34 600 000 000</span></div>
+        <div><span class="label">Email</span><span th:text="${customer.email} ?: '—'">john@example.com</span></div>
+        <div><span class="label">Address</span><span th:text="${customer.address} ?: '—'">Madrid</span></div>
+        <div><span class="label">Customer since</span>
+            <span th:text="${#temporals.format(customer.registrationDate, 'dd/MM/yyyy')}">01/12/2026</span></div>
+        <div th:if="${customer.notes}"><span class="label">Notes</span><span th:text="${customer.notes}">Notes</span></div>
+    </section>
+
+    <h2>Vehicles</h2>
+    <p class="empty" th:if="${customer.vehicles.isEmpty()}">No vehicles registered.</p>
+    <table th:unless="${customer.vehicles.isEmpty()}">
+        <thead><tr><th>Code</th><th>Plate</th><th>Vehicle</th><th>Year</th><th>Mileage</th></tr></thead>
+        <tbody>
+        <tr th:each="v : ${customer.vehicles}">
+            <td th:text="${v.code}">VEH-0001</td>
+            <td th:text="${v.licensePlate}">1234ABC</td>
+            <td th:text="${v.brand + ' ' + v.model}">Seat Leon</td>
+            <td th:text="${v.manufactureYear}">2019</td>
+            <td class="number" th:text="${v.mileageKm} + ' km'">85000 km</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2>Appointments</h2>
+    <p class="empty" th:if="${appointments.isEmpty()}">No appointments.</p>
+    <table th:unless="${appointments.isEmpty()}">
+        <thead><tr><th>Code</th><th>When</th><th>Vehicle</th><th>Mechanic</th><th>Type</th><th>Status</th></tr></thead>
+        <tbody>
+        <tr th:each="a : ${appointments}">
+            <td th:text="${a.code}">APT-1001</td>
+            <td>
+                <a th:href="@{/appointments(date=${#temporals.format(a.startTime, 'yyyy-MM-dd')})}"
+                   th:text="${#temporals.format(a.startTime, 'dd/MM/yyyy HH:mm')}">01/12/2026 10:00</a>
+            </td>
+            <td th:text="${a.vehicle.licensePlate}">1234ABC</td>
+            <td th:text="${a.mechanic.fullName}">Michael Brown</td>
+            <td th:text="${a.type}">REPAIR</td>
+            <td><span class="badge" th:text="${a.status}">CONFIRMED</span></td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2>Repair orders</h2>
+    <p class="empty" th:if="${orders.isEmpty()}">No repair orders.</p>
+    <table th:unless="${orders.isEmpty()}">
+        <thead><tr><th>Order</th><th>Vehicle</th><th>Problem</th><th>Opened</th><th>Status</th></tr></thead>
+        <tbody>
+        <tr th:each="o : ${orders}">
+            <td><a th:href="@{/repair-orders/{code}(code=${o.code})}" th:text="${o.code}">RO-1001</a></td>
+            <td th:text="${o.vehicle.licensePlate}">1234ABC</td>
+            <td th:text="${o.problemDescription}">Brakes squeal</td>
+            <td th:text="${#temporals.format(o.openedAt, 'dd/MM/yyyy HH:mm')}">01/12/2026 09:00</td>
+            <td><span class="badge" th:text="${o.status}">IN_PROGRESS</span></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

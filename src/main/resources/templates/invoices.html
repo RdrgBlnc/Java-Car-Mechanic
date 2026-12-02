@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Invoices')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav('invoices')}"></nav>
+<main>
+    <h1>Invoices <span class="code" th:if="${outstanding}">still owed</span></h1>
+
+    <div class="filters">
+        <a class="button" th:classappend="${outstanding} ? 'secondary'" th:href="@{/invoices}">All invoices</a>
+        <a class="button" th:classappend="${outstanding} ? '' : 'secondary'" th:href="@{/invoices(outstanding=true)}">Still owed</a>
+    </div>
+
+    <p class="empty" th:if="${invoices.isEmpty()}">No invoices.</p>
+    <table th:unless="${invoices.isEmpty()}">
+        <thead>
+        <tr><th>Invoice</th><th>Order</th><th>Customer</th><th>Issued</th><th>Quoted</th><th>Total</th><th>Paid</th><th>Owed</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="i : ${invoices}">
+            <td th:text="${i.code}">INV-0001</td>
+            <td><a th:href="@{/repair-orders/{code}(code=${i.repairOrder.code})}" th:text="${i.repairOrder.code}">RO-1002</a></td>
+            <td><a th:href="@{/customers/{code}(code=${i.repairOrder.customer.code})}"
+                   th:text="${i.repairOrder.customer.fullName}">John Smith</a></td>
+            <td th:text="${#temporals.format(i.issuedAt, 'dd/MM/yyyy')}">30/11/2026</td>
+            <td class="number" th:text="${i.quotedAmount} + ' EUR'">83.00 EUR</td>
+            <td class="number" th:text="${i.totalAmount} + ' EUR'">83.00 EUR</td>
+            <td class="number" th:text="${i.paidAmount} + ' EUR'">50.00 EUR</td>
+            <td class="number" th:text="${i.outstandingAmount} + ' EUR'">33.00 EUR</td>
+            <td><span class="badge" th:text="${i.status}">PARTIALLY_PAID</span></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

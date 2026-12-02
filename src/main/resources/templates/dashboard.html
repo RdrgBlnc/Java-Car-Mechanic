@@ -8,38 +8,39 @@
     <link rel="stylesheet" th:href="@{/css/dashboard.css}" href="../static/css/dashboard.css">
 </head>
 <body>
+<nav th:replace="~{fragments :: nav('dashboard')}"></nav>
 <header>
-    <h1>Car Repair Workshop</h1>
+    <h1>Dashboard</h1>
     <p class="subtitle">Dashboard for <span th:text="${#temporals.format(view.date(), 'dd/MM/yyyy')}">01/12/2026</span>
         &middot; refreshes every minute</p>
 </header>
 
 <main>
     <section class="tiles">
-        <div class="tile">
+        <a class="tile" th:href="@{/customers}">
             <span class="label">Registered customers</span>
             <span class="value" th:text="${view.registeredCustomers()}">0</span>
-        </div>
-        <div class="tile">
+        </a>
+        <a class="tile" th:href="@{/appointments}">
             <span class="label">Today's appointments</span>
             <span class="value" th:text="${view.todaysAppointments().size()}">0</span>
-        </div>
-        <div class="tile">
+        </a>
+        <a class="tile" th:href="@{/repair-orders}">
             <span class="label">Active repair orders</span>
             <span class="value" th:text="${view.activeOrders().size()}">0</span>
-        </div>
-        <div class="tile" th:classappend="${view.lowStockParts().isEmpty()} ? '' : 'alert'">
+        </a>
+        <a class="tile" th:href="@{/parts(lowStock=true)}" th:classappend="${view.lowStockParts().isEmpty()} ? '' : 'alert'">
             <span class="label">Parts low on stock</span>
             <span class="value" th:text="${view.lowStockParts().size()}">0</span>
-        </div>
-        <div class="tile" th:classappend="${view.outstandingInvoices().isEmpty()} ? '' : 'alert'">
+        </a>
+        <a class="tile" th:href="@{/invoices(outstanding=true)}" th:classappend="${view.outstandingInvoices().isEmpty()} ? '' : 'alert'">
             <span class="label">Outstanding payments</span>
             <span class="value" th:text="${view.outstandingTotal()} + ' EUR'">0.00 EUR</span>
-        </div>
+        </a>
     </section>
 
     <section>
-        <h2>Today's appointments</h2>
+        <h2><a th:href="@{/appointments}">Today's appointments</a></h2>
         <p class="empty" th:if="${view.todaysAppointments().isEmpty()}">No appointments today.</p>
         <table th:unless="${view.todaysAppointments().isEmpty()}">
             <thead>
@@ -59,7 +60,7 @@
     </section>
 
     <section>
-        <h2>Active repair orders</h2>
+        <h2><a th:href="@{/repair-orders}">Active repair orders</a></h2>
         <p class="empty" th:if="${view.activeOrders().isEmpty()}">No active repair orders.</p>
         <table th:unless="${view.activeOrders().isEmpty()}">
             <thead>
@@ -67,7 +68,7 @@
             </thead>
             <tbody>
             <tr th:each="row : ${view.activeOrders()}">
-                <td th:text="${row.code()}">RO-1001</td>
+                <td><a th:href="@{/repair-orders/{code}(code=${row.code()})}" th:text="${row.code()}">RO-1001</a></td>
                 <td th:text="${row.plate()}">1234ABC</td>
                 <td th:text="${row.customer()}">John Smith</td>
                 <td><span class="badge" th:text="${row.status()}">IN_PROGRESS</span></td>
@@ -78,7 +79,7 @@
     </section>
 
     <section>
-        <h2>Low stock</h2>
+        <h2><a th:href="@{/parts(lowStock=true)}">Low stock</a></h2>
         <p class="empty" th:if="${view.lowStockParts().isEmpty()}">All parts are above their reorder level.</p>
         <table th:unless="${view.lowStockParts().isEmpty()}">
             <thead>
@@ -96,7 +97,7 @@
     </section>
 
     <section>
-        <h2>Outstanding invoices</h2>
+        <h2><a th:href="@{/invoices(outstanding=true)}">Outstanding invoices</a></h2>
         <p class="empty" th:if="${view.outstandingInvoices().isEmpty()}">Every invoice is paid.</p>
         <table th:unless="${view.outstandingInvoices().isEmpty()}">
             <thead>
@@ -105,7 +106,7 @@
             <tbody>
             <tr th:each="row : ${view.outstandingInvoices()}">
                 <td th:text="${row.code()}">INV-0001</td>
-                <td th:text="${row.orderCode()}">RO-1001</td>
+                <td><a th:href="@{/repair-orders/{code}(code=${row.orderCode()})}" th:text="${row.orderCode()}">RO-1001</a></td>
                 <td th:text="${row.customer()}">John Smith</td>
                 <td class="number" th:text="${row.total()} + ' EUR'">300.00 EUR</td>
                 <td class="number" th:text="${row.outstanding()} + ' EUR'">50.00 EUR</td>
@@ -116,8 +117,6 @@
     </section>
 </main>
 
-<footer>
-    REST API under <code>/api</code> &middot; send the <code>X-User-Id</code> header for changes
-</footer>
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

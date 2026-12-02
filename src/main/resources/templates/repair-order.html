@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(${order.code})}"></head>
+<body>
+<nav th:replace="~{fragments :: nav('orders')}"></nav>
+<main>
+    <p class="breadcrumb"><a th:href="@{/repair-orders}">&larr; All repair orders</a></p>
+    <h1>Repair order <span th:text="${order.code}">RO-1001</span>
+        <span class="badge large" th:text="${order.status}">IN_PROGRESS</span></h1>
+
+    <section class="details">
+        <div><span class="label">Customer</span>
+            <a th:href="@{/customers/{code}(code=${order.customer.code})}" th:text="${order.customer.fullName}">John Smith</a></div>
+        <div><span class="label">Vehicle</span><span th:text="${order.vehicle.description}">Seat Leon (1234ABC)</span></div>
+        <div><span class="label">Problem</span><span th:text="${order.problemDescription}">Brakes squeal</span></div>
+        <div><span class="label">Opened</span>
+            <span th:text="${#temporals.format(order.openedAt, 'dd/MM/yyyy HH:mm')} + ' by ' + ${order.openedBy}">01/12/2026 09:00 by reception1</span></div>
+        <div th:if="${order.completedAt}"><span class="label">Completed</span>
+            <span th:text="${#temporals.format(order.completedAt, 'dd/MM/yyyy HH:mm')}">01/12/2026 17:00</span></div>
+    </section>
+
+    <h2>Costs</h2>
+    <p class="warning" th:if="${costs.warning()}" th:text="${costs.warning()}">Actual cost above the quote</p>
+    <section class="tiles">
+        <div class="tile">
+            <span class="label">Current estimate</span>
+            <span class="value" th:text="${costs.estimatedTotal()} + ' EUR'">92.50 EUR</span>
+        </div>
+        <div class="tile">
+            <span class="label">Approved quote</span>
+            <span class="value" th:text="${costs.quotedTotal()} != null ? ${costs.quotedTotal()} + ' EUR' : '—'">92.50 EUR</span>
+        </div>
+        <div class="tile" th:classappend="${costs.overQuote()} ? 'alert'">
+            <span class="label">Actual (labour + parts)</span>
+            <span class="value" th:text="${costs.actualTotal()} + ' EUR'">115.00 EUR</span>
+        </div>
+        <div class="tile">
+            <span class="label">Invoiced</span>
+            <span class="value" th:text="${costs.invoicedTotal()} != null ? ${costs.invoicedTotal()} + ' EUR' : '—'">115.00 EUR</span>
+        </div>
+        <div class="tile" th:classappend="${costs.outstandingAmount() != null and costs.outstandingAmount().signum() > 0} ? 'alert'">
+            <span class="label">Still owed</span>
+            <span class="value" th:text="${costs.outstandingAmount()} != null ? ${costs.outstandingAmount()} + ' EUR' : '—'">15.00 EUR</span>
+        </div>
+    </section>
+
+    <h2>Jobs</h2>
+    <p class="empty" th:if="${order.jobs.isEmpty()}">No jobs yet.</p>
+    <table th:unless="${order.jobs.isEmpty()}">
+        <thead>
+        <tr><th>#</th><th>Type</th><th>Description</th><th>Mechanics</th><th>Estimated</th><th>Logged</th><th>Done</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="j : ${order.jobs}">
+            <td th:text="${j.id}">1</td>
+            <td><span class="badge" th:text="${j.requiredSpecialty}">ENGINE</span></td>
+            <td th:text="${j.description}">Replace brake pads</td>
+            <td>
+                <span th:each="m, it : ${j.mechanics}" th:text="${m.fullName} + (${it.last} ? '' : ', ')">Michael Brown</span>
+                <span th:if="${j.mechanics.isEmpty()}">—</span>
+            </td>
+            <td class="number" th:text="${j.estimatedHours} + ' h'">1.50 h</td>
+            <td class="number" th:text="${j.totalHours} + ' h'">2.00 h</td>
+            <td th:text="${j.completed} ? 'Yes' : 'No'">No</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h3 th:unless="${order.jobs.isEmpty()}">Hours worked</h3>
+    <table th:unless="${order.jobs.isEmpty()}">
+        <thead><tr><th>Job</th><th>Mechanic</th><th>Date</th><th>Hours</th><th>Labour</th><th>Notes</th></tr></thead>
+        <tbody>
+        <th:block th:each="j : ${order.jobs}">
+            <tr th:each="w : ${j.workLogs}">
+                <td th:text="${j.id}">1</td>
+                <td th:text="${w.mechanic.fullName}">Michael Brown</td>
+                <td th:text="${#temporals.format(w.workDate, 'dd/MM/yyyy')}">01/12/2026</td>
+                <td class="number" th:text="${w.hours}">2.00</td>
+                <td class="number" th:text="${w.labourCost} + ' EUR'">90.00 EUR</td>
+                <td th:text="${w.notes}">Pads replaced</td>
+            </tr>
+        </th:block>
+        </tbody>
+    </table>
+
+    <h2>Spare parts</h2>
+    <p class="empty" th:if="${parts.isEmpty()}">No parts on this order.</p>
+    <table th:unless="${parts.isEmpty()}">
+        <thead><tr><th>Job</th><th>Part</th><th>Quantity</th><th>Unit price</th><th>Total</th><th>Status</th></tr></thead>
+        <tbody>
+        <tr th:each="p : ${parts}">
+            <td th:text="${p.job.id}">1</td>
+            <td><a th:href="@{/parts(search=${p.part.name})}" th:text="${p.part.code + ' ' + p.part.name}">PRT-0001 Brake pads</a></td>
+            <td class="number" th:text="${p.quantity}">2</td>
+            <td class="number" th:text="${p.unitPrice} + ' EUR'">12.50 EUR</td>
+            <td class="number" th:text="${p.lineTotal} + ' EUR'">25.00 EUR</td>
+            <td><span class="badge" th:text="${p.status}">CONSUMED</span></td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2>Quotes</h2>
+    <p class="empty" th:if="${quotes.isEmpty()}">No quotes yet.</p>
+    <table th:unless="${quotes.isEmpty()}">
+        <thead><tr><th>Quote</th><th>Labour</th><th>Parts</th><th>Total</th><th>Created</th><th>Status</th><th>Notes</th></tr></thead>
+        <tbody>
+        <tr th:each="q : ${quotes}">
+            <td th:text="${q.code}">QUO-0001</td>
+            <td class="number" th:text="${q.labourAmount} + ' EUR'">67.50 EUR</td>
+            <td class="number" th:text="${q.partsAmount} + ' EUR'">25.00 EUR</td>
+            <td class="number" th:text="${q.totalAmount} + ' EUR'">92.50 EUR</td>
+            <td th:text="${#temporals.format(q.createdAt, 'dd/MM/yyyy HH:mm')}">01/12/2026 09:30</td>
+            <td><span class="badge" th:text="${q.status}">APPROVED</span></td>
+            <td th:text="${q.notes}">Valid for 15 days</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2>Invoice</h2>
+    <p class="empty" th:unless="${invoice}">Not invoiced yet.</p>
+    <th:block th:if="${invoice}">
+        <section class="details">
+            <div><span class="label">Invoice</span><span th:text="${invoice.code}">INV-0001</span></div>
+            <div><span class="label">Total</span><span th:text="${invoice.totalAmount} + ' EUR'">115.00 EUR</span></div>
+            <div><span class="label">Paid</span><span th:text="${invoice.paidAmount} + ' EUR'">100.00 EUR</span></div>
+            <div><span class="label">Still owed</span><span th:text="${invoice.outstandingAmount} + ' EUR'">15.00 EUR</span></div>
+            <div><span class="label">Status</span><span class="badge" th:text="${invoice.status}">PARTIALLY_PAID</span></div>
+            <div th:if="${invoice.overQuoteAccepted}"><span class="label">Above the quote</span>
+                <span th:text="'+' + ${invoice.differenceFromQuote} + ' EUR, accepted by the customer'">+22.50 EUR</span></div>
+        </section>
+        <table th:unless="${invoice.payments.isEmpty()}">
+            <thead><tr><th>Payment</th><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Received by</th></tr></thead>
+            <tbody>
+            <tr th:each="pay : ${invoice.payments}">
+                <td th:text="${pay.code}">PAY-0001</td>
+                <td th:text="${#temporals.format(pay.paidAt, 'dd/MM/yyyy HH:mm')}">01/12/2026 18:00</td>
+                <td class="number" th:text="${pay.amount} + ' EUR'">100.00 EUR</td>
+                <td th:text="${pay.method}">CARD</td>
+                <td th:text="${pay.reference}">TPV-55821</td>
+                <td th:text="${pay.receivedBy}">finance1</td>
+            </tr>
+            </tbody>
+        </table>
+    </th:block>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

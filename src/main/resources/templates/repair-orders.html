@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Repair orders')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav('orders')}"></nav>
+<main>
+    <h1>Repair orders <span class="code" th:text="${status} ?: 'active'">active</span></h1>
+
+    <form class="filters" method="get" th:action="@{/repair-orders}">
+        <select name="status">
+            <option value="">Active orders</option>
+            <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}" th:selected="${s == status}">OPEN</option>
+        </select>
+        <button type="submit" class="button">Show</button>
+    </form>
+
+    <p class="empty" th:if="${orders.isEmpty()}">No repair orders.</p>
+    <table th:unless="${orders.isEmpty()}">
+        <thead>
+        <tr><th>Order</th><th>Customer</th><th>Vehicle</th><th>Problem</th><th>Jobs</th><th>Hours</th><th>Opened</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="o : ${orders}">
+            <td><a th:href="@{/repair-orders/{code}(code=${o.code})}" th:text="${o.code}">RO-1001</a></td>
+            <td><a th:href="@{/customers/{code}(code=${o.customer.code})}" th:text="${o.customer.fullName}">John Smith</a></td>
+            <td th:text="${o.vehicle.licensePlate}">1234ABC</td>
+            <td th:text="${o.problemDescription}">Brakes squeal</td>
+            <td class="number" th:text="${o.jobs.size()}">2</td>
+            <td class="number" th:text="${o.totalHours}">1.50</td>
+            <td th:text="${#temporals.format(o.openedAt, 'dd/MM/yyyy HH:mm')}">01/12/2026 09:00</td>
+            <td><span class="badge" th:text="${o.status}">IN_PROGRESS</span></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

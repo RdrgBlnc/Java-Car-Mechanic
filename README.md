@@ -23,6 +23,8 @@ Or during development: `mvn spring-boot:run`
 Then open:
 
 - Dashboard: http://localhost:8080/dashboard (also http://localhost:8080/)
+- Web pages (read-only, navigation bar on every page): `/customers`, `/customers/{code}`, `/appointments`,
+  `/repair-orders`, `/repair-orders/{code}`, `/parts`, `/invoices`, `/mechanics`
 - API: http://localhost:8080/api/customers
 - Demo users for the `X-User-Id` header: `admin1`, `reception1`, `finance1`, `parts1`, `engine1`, `body1`, `electric1`
 - H2 console: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:carworkshop`, user `sa`, no password)
