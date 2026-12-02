@@ -56,6 +56,8 @@ agreeing, has no secrets and no SQL built from strings.
 | `BillingFlowIntegrationTest` (bonus) | Claude | Whole flow through HTTP: part → quote → work → invoice → payments → CLOSED | | `mvn test` |
 | `TestData` builders, `TestAccess` | Claude | Test builders for parts, quotes, invoices and a real AccessPolicy for tests | | Used by all C tests |
 | `docs/user-guide/parts-manager.md`, `quotes-and-billing.md`, `person-c.http`, `design-decisions-person-c.md` (C7) | Claude | Parts Manager guide, billing guide, request examples, design decisions | | Followed `person-c.http` against the running app |
+| `WebPageController`, `templates/fragments.html` + 8 page templates, links on `dashboard.html`, `InvoiceService.findInvoiceForOrder` (bonus) | Claude | Read-only web pages with a navigation bar so the dashboard links to customers, appointments, orders, parts, invoices and mechanics | | `WebPagesTest` (renders every page with the DataLoader demo data); clicked through every link in the browser |
+| `BillingFlowIntegrationTest`, `RepairOrderFlowIntegrationTest` (review of main) | Claude | Check the latest main | Gave the two flow tests their own H2 database: they shared `jdbc:h2:mem:carworkshop` with the tests that load the demo data, so the result depended on the order the test classes ran in | `mvn clean test` |
 
 ## Person D – Mechanic pay, integration, QA and documentation (Iciar)
 
