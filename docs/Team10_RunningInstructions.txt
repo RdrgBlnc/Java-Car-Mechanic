@@ -1,0 +1,64 @@
+CAR REPAIR WORKSHOP MANAGEMENT SYSTEM - RUNNING INSTRUCTIONS
+Team 10 - CP2 Final Project
+
+1. WHAT YOU NEED
+   - Java 21 (JDK or JRE). Check with:  java -version
+   - Nothing else: the database (H2) runs in memory inside the application. No setup, no
+     installation, no internet connection needed.
+
+2. START THE APPLICATION
+   From the folder that contains the JAR:
+
+       java -jar Team10_CarWorkshop.jar
+
+   Wait for the line "Started CarWorkshopApplication" (about 10 seconds).
+   Stop it with Ctrl+C. Every start begins again with the same demo data.
+
+   If port 8080 is already in use:
+       java -jar Team10_CarWorkshop.jar --server.port=8081
+   (then use http://localhost:8081 below)
+
+   To build the JAR from the source code (Maven wrapper included, needs internet the first time):
+       Windows:     .\mvnw.cmd clean package
+       Mac/Linux:   ./mvnw clean package
+   The JAR is created as target/Team10_CarWorkshop.jar
+
+3. WHERE TO OPEN IT
+   - Web pages:      http://localhost:8080          (dashboard)
+   - Sign in:        http://localhost:8080/login
+   - REST API docs:  http://localhost:8080/swagger-ui.html
+   - Database:       http://localhost:8080/h2-console
+                     JDBC URL jdbc:h2:mem:carworkshop, user sa, no password
+
+4. LOGIN FOR EVERY ROLE
+   On the sign-in page click one of these users (no password). In the REST API send the
+   header  X-User-Id: <username>  instead.
+
+   Username     Name             Role
+   ----------   --------------   -----------------------------------------------
+   reception1   Rita Reception   RECEPTIONIST (customers, appointments, orders, quotes)
+   engine1      Michael Brown    MECHANIC - engine      (mechanic MEC-001)
+   body1        Sara Lopez       MECHANIC - bodywork    (mechanic MEC-002)
+   electric1    Ivan Ruiz        MECHANIC - electrical  (mechanic MEC-003)
+   parts1       Paula Parts      PARTS_MANAGER (spare parts and stock)
+   finance1     Frank Finance    FINANCE (invoices, payments, mechanic pay, audit log)
+   admin1       Alex Admin       ADMIN (everything, releases locks)
+
+5. SAMPLE DATA TO TRY (loaded at every start, all invented)
+   - Customers: John Smith CUS-0001 (Seat Leon 1234ABC, Toyota Corolla 5678DEF),
+                Mary Jones CUS-0002 (Renault Clio 9012GHJ)
+   - Mechanics of three specialties: MEC-001 engine, MEC-002 bodywork, MEC-003 electrical
+   - 11 spare parts; the timing belt kit and the H7 bulb are low on stock
+   - Appointments today 09:00 and 11:30, tomorrow 10:00 (pending)
+   - RO-1001: John's Seat, IN_PROGRESS, engine job + bodywork job, quote QUO-0001 approved
+       -> sign in as engine1: log hours, use the brake pads, finish the job
+   - RO-1002: John's Toyota, INVOICED, invoice INV-0001 282.50, 200.00 paid, 82.50 still owed
+       -> sign in as finance1: record the 82.50 payment (order becomes CLOSED);
+          Mechanic pay: 60% of 175.00 labour = 105.00, split 78.75 / 26.25 by hours
+   - Things that are refused on purpose (red message): booking Sara Lopez (MEC-002) tomorrow at
+     10:00 (already booked); registering a customer as engine1; paying more than is owed.
+
+6. TESTS
+       Windows:     .\mvnw.cmd clean test
+       Mac/Linux:   ./mvnw clean test
+   Coverage report: target/site/jacoco/index.html

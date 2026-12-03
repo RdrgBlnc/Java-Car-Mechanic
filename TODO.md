@@ -161,27 +161,28 @@ This file is the shared implementation checklist for the remaining project work.
   - Test audit-log filtering.
   - Test `DataLoader` context/startup behavior.
 
-- [ ] **D7 – Bonuses**
-  - Add Swagger/OpenAPI if time allows.
-  - Add Spring Security login and role enforcement at the very end, after the header-to-`UserContext` integration is stable.
-  - Update the temporary current-user decision report when Spring Security replaces the header.
+- [x] **D7 – Bonuses**
+  - [x] Swagger/OpenAPI: springdoc, http://localhost:8080/swagger-ui.html, `X-User-Id` field on every operation (`config/OpenApiConfig`).
+  - [x] Web sign-in for the pages (`/login`, user kept in the HTTP session, read by `HeaderUserContext`), web forms for every role, error pages.
+  - [ ] Spring Security with passwords: **deferred** (future work in the report). `UserContext` keeps it a one-class change.
+  - [x] Current-user decision updated in the report (§7, §13) and `design-decisions-person-a.md`.
 
 - [x] **D8 – Diagrams and schema**
   - Produce UML class and ER diagrams.
   - Document the final schema, relationships, statuses, and key constraints.
 
 - [ ] **D9 – QA lead**
-  - Reach at least 25 tests, aiming for 30 or more meaningful tests across the whole project.
-  - Maintain JaCoCo service coverage of at least 70%.
-  - Run `mvn test` from a clean clone.
-  - Build and run the executable JAR on another machine or clean environment.
-  - Record exact commands, results, coverage, skipped checks, and environment details.
+  - [x] 288 test methods in 45 classes, including integration tests of every page and form (`WebPagesTest`, `WebFormsFlowTest`).
+  - [ ] Run `.\mvnw.cmd clean test` from a clean clone and write the result and the JaCoCo service coverage in report §12.
+  - [ ] Copy `target/site/jacoco` into `docs/coverage/` for the ZIP.
+  - [ ] Build the JAR and start it on another machine (`docs/Team10_RunningInstructions.txt`).
 
-- [ ] **D10 – Final assembly**
-  - Assemble the final report and testing summary.
-  - Update `README.md`, build/run instructions, and the final user guide.
-  - Add Finance and Admin user-guide sections.
-  - Verify contribution table, AI usage logs, diagrams, endpoint list, and known limitations.
+- [x] **D10 – Final assembly**
+  - [x] Final report `docs/report/report.md` (+ PDF), testing summary, limitations.
+  - [x] README, build/run instructions, `docs/Team10_RunningInstructions.txt`.
+  - [x] User guide for all roles `docs/user-guide/user-guide.md` (+ PDF) with Finance and Admin sections.
+  - [x] Diagrams: domain model and ER (generated PNGs), inheritance diagrams, data structure (`data-structure.md`).
+  - [ ] Presentation (.pptx, optional) and demo video (5–8 min).
 
 ### Required integration changes
 

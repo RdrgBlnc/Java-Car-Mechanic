@@ -1,33 +1,41 @@
 # Car Repair Workshop Management System
 
-Final project (CP2). Spring Boot 3 + Java 21 + Maven + H2.
+<img src="src/main/resources/static/images/logo.svg" alt="Logo" width="72" align="right">
+
+Final project (CP2), Team 10. Spring Boot 3 + Java 21 + Maven + H2 + Thymeleaf.
 
 Git repository: https://github.com/RdrgBlnc/Java-Car-Mechanic.git
 
 ## Requirements
 
 - Java 21 (JDK)
-- Maven 3.9+ (or IntelliJ IDEA's bundled Maven)
+- Maven 3.9+, or the Maven wrapper included in the project (`mvnw` / `mvnw.cmd`)
 
 No database setup is needed: the app uses an in-memory H2 database.
 
 ## Build and run
 
 ```bash
-mvn clean package          # compiles, runs all tests, builds the JAR
+./mvnw clean package       # Windows: .\mvnw.cmd clean package  (compiles, runs all tests, builds the JAR)
 java -jar target/Team10_CarWorkshop.jar
 ```
 
-Or during development: `mvn spring-boot:run`
+Or during development: `./mvnw spring-boot:run`
 
 Then open:
 
-- Dashboard: http://localhost:8080/dashboard (also http://localhost:8080/)
-- Web pages (read-only, navigation bar on every page): `/customers`, `/customers/{code}`, `/appointments`,
-  `/repair-orders`, `/repair-orders/{code}`, `/parts`, `/invoices`, `/mechanics`
-- API: http://localhost:8080/api/customers
-- Demo users for the `X-User-Id` header: `admin1`, `reception1`, `finance1`, `parts1`, `engine1`, `body1`, `electric1`
+- Web pages: http://localhost:8080 (dashboard). **Sign in** at http://localhost:8080/login with one of the
+  demo users (no password): `reception1`, `engine1`, `body1`, `electric1`, `parts1`, `finance1`, `admin1`.
+- Pages: `/customers`, `/customers/{code}`, `/appointments`, `/repair-orders`, `/repair-orders/{code}`,
+  `/parts`, `/invoices`, `/mechanics`, `/mechanic-pay`, `/audit`. Each page has forms for the work of
+  the signed-in role (register customers and vehicles, book appointments, open orders, add jobs, log hours,
+  use parts, quotes, invoices, payments, pay rule); every form goes through the same service as the API.
+- Swagger UI (REST API, try it with the `X-User-Id` field): http://localhost:8080/swagger-ui.html
+- API: http://localhost:8080/api/customers, with the header `X-User-Id: reception1` for changes
 - H2 console: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:carworkshop`, user `sa`, no password)
+
+Running instructions for the grader: [`docs/Team10_RunningInstructions.txt`](docs/Team10_RunningInstructions.txt).
+User guide (all roles): [`docs/user-guide/user-guide.md`](docs/user-guide/user-guide.md).
 
 ## Demo data
 
@@ -49,7 +57,7 @@ Start without it (users only) to follow `docs/requests/*.http` from CUS-0001:
 ## Tests and coverage
 
 ```bash
-mvn test
+./mvnw clean test          # Windows: .\mvnw.cmd clean test
 ```
 
 The JaCoCo coverage report is generated at `target/site/jacoco/index.html`.
@@ -59,14 +67,25 @@ Target: at least 70% line coverage on the `service` package.
 
 ```
 src/main/java/com/carworkshop/
-├── controller/    REST controllers (thin: no business rules)
-├── service/       business rules (unit tested)
+├── controller/    REST controllers (thin: no business rules) and the web page controllers
+│                  (WebPageController, WebActionController, WebLoginController, WebControllerAdvice)
+├── service/       business rules (unit tested); pricing/ (payment rules), event/, notification/
 ├── repository/    Spring Data JPA repositories
 ├── model/         entities (+ enums/)
 ├── dto/           request/response objects (records)
 ├── exception/     WorkshopException hierarchy + GlobalExceptionHandler
-├── config/        Spring configuration
-└── security/      (bonus) Spring Security
+├── config/        Clock, scheduling, DataLoader (demo data), OpenApiConfig (Swagger)
+└── security/      UserContext (X-User-Id header or web sign-in) and AccessPolicy (roles, specialty)
+src/main/resources/
+├── templates/     Thymeleaf pages (fragments.html: logo, navigation bar, messages)
+└── static/        css/dashboard.css, images/logo.svg
+docs/
+├── report/        report.md (final report), requirements, schema, data-structure, inheritance,
+│                  design decisions, locking, AI usage log, contribution table
+├── diagrams/      PlantUML sources (use case, class, ER, inheritance), schema.sql, png/ exports
+├── user-guide/    user-guide.md (all roles) + detailed API guides per role
+├── requests/      IntelliJ HTTP request files
+└── Team10_RunningInstructions.txt
 ```
 
 ## API implemented so far (Person A)
@@ -177,6 +196,26 @@ overpayment; 409 = second invoice, or two users changing the same part/invoice a
 
 Ready-made requests: `docs/requests/person-d.http` (run `person-c.http` first). Errors: 400 = invalid rule
 (negative, zero, above 100%) or `from` after `to`, 422 = order not completed and invoiced.
+
+## Web pages and forms
+
+| Method | URL | What it does |
+|---|---|---|
+| GET / POST | `/login`, `/logout` | Sign in as a demo user (kept in the HTTP session) / sign out |
+| GET | `/dashboard`, `/customers`, `/appointments`, `/repair-orders`, `/parts`, `/invoices`, `/mechanics` | Pages; readable without signing in |
+| GET | `/mechanic-pay`, `/audit` | Pay worksheet and audit log — FINANCE, ADMIN (a mechanic sees their own pay) |
+| POST | `/customers`, `/customers/{code}/vehicles` | Register a customer / a vehicle |
+| POST | `/appointments`, `/appointments/{code}/{confirm,complete,missed,cancel}` | Book / change an appointment |
+| POST | `/mechanics`, `/mechanics/{code}/rate` | Register a mechanic / change the hourly rate |
+| POST | `/repair-orders`, `/repair-orders/{code}/{status,lock,unlock,jobs,quotes,invoice,payments}` | Order actions |
+| POST | `/repair-orders/{code}/jobs/{id}/{mechanics,hours,parts,complete,unlock}` | Job actions |
+| POST | `/repair-orders/{code}/quotes/{quote}/{send,approve,reject}` | Quote actions |
+| POST | `/parts`, `/parts/{code}/stock` | Add a part / receive stock |
+| POST | `/mechanic-pay/rule` | Change the mechanic-pay rule |
+
+Every form answers with a redirect (Post/Redirect/Get) and a green, amber or red message. The
+signed-in user is read by `HeaderUserContext` from the session when there is no `X-User-Id` header,
+so the services check roles, locks and rules exactly as for the API.
 
 ## For teammates: what Person A's code gives you
 

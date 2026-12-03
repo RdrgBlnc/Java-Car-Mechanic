@@ -14,6 +14,10 @@ This is a temporary integration decision that keeps controllers usable before au
 
 **Update (step B2, Person B):** controllers no longer read the header themselves. They ask the `UserContext` interface (`security` package) for the current username. Its implementation, `HeaderUserContext`, still reads `X-User-Id`, so every request works exactly as before; the username is trimmed and lower-cased so it matches `AppUser` usernames, and a missing header (or code running outside a request) becomes `system`. Role and specialty checks live in `AccessPolicy`, which looks the username up in `AppUser`/`Mechanic` and throws `UnauthorizedActionException` (403) when an action is not allowed. When Person D adds Spring Security (D7), only a new `UserContext` implementation is needed; controllers, services and `AccessPolicy` stay the same.
 
+**Update (final version).** The web pages add a sign-in page (`/login`): the chosen user is kept in the
+HTTP session and `HeaderUserContext` reads it when there is no header, so the web forms and the API use the
+same role checks. There are still no passwords; Spring Security is listed as future work in the report.
+
 ## Role checks on customers, vehicles, mechanics and appointments
 
 At first, Person A's endpoints only recorded *who* made a change; they did not check *whether* that user

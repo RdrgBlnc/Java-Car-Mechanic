@@ -3,7 +3,8 @@
 The receptionist is the first person a customer talks to. They register customers and their
 vehicles, keep the list of mechanics up to date and manage the appointment calendar.
 
-> Until login is added (step B2/D7), every request identifies the user with the header
+> This guide shows the REST API. On the web pages, sign in at `/login` and use the forms instead
+> (see `user-guide.md`). In the API, every request identifies the user with the header
 > `X-User-Id`, for example `X-User-Id: reception1`. This name appears in the audit log.
 > Changes need a user with role RECEPTIONIST or ADMIN (otherwise 403 Forbidden); the hourly rate
 > of a mechanic can only be changed by FINANCE or ADMIN. Reading is open to everybody.
