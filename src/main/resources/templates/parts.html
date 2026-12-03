@@ -4,7 +4,25 @@
 <body>
 <nav th:replace="~{fragments :: nav('parts')}"></nav>
 <main>
+    <div th:replace="~{fragments :: messages}"></div>
     <h1>Spare parts <span class="code" th:if="${lowStock}">low on stock</span></h1>
+
+    <details class="form-panel">
+        <summary>New spare part</summary>
+        <form method="post" th:action="@{/parts}">
+            <div class="form-grid">
+                <label>Part number <input name="partNumber" required maxlength="40" placeholder="BP-100"></label>
+                <label>Name <input name="name" required maxlength="100"></label>
+                <label>Unit price (EUR) <input name="unitPrice" type="number" min="0.01" step="0.01" required></label>
+                <label>Initial stock <input name="initialStock" type="number" min="0" value="0" required></label>
+                <label>Reorder level <input name="reorderLevel" type="number" min="0" value="2" required></label>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="button">Add part</button>
+                <span class="hint">Parts manager or admin.</span>
+            </div>
+        </form>
+    </details>
 
     <form class="filters" method="get" th:action="@{/parts}">
         <input type="search" name="search" th:value="${search}" placeholder="Part name">
@@ -16,7 +34,7 @@
     <p class="empty" th:if="${parts.isEmpty()}">No parts found.</p>
     <table th:unless="${parts.isEmpty()}">
         <thead>
-        <tr><th>Code</th><th>Part number</th><th>Name</th><th>Unit price</th><th>In stock</th><th>Reserved</th><th>Available</th><th>Reorder at</th></tr>
+        <tr><th>Code</th><th>Part number</th><th>Name</th><th>Unit price</th><th>In stock</th><th>Reserved</th><th>Available</th><th>Reorder at</th><th>Receive stock</th></tr>
         </thead>
         <tbody>
         <tr th:each="p : ${parts}" th:classappend="${p.lowStock} ? 'row-alert'">
@@ -31,6 +49,13 @@
                 <span class="badge alert" th:if="${p.lowStock}">LOW</span>
             </td>
             <td class="number" th:text="${p.reorderLevel}">2</td>
+            <td>
+                <form class="inline-form" method="post" th:action="@{/parts/{code}/stock(code=${p.code})}">
+                    <input type="hidden" name="back" th:value="${lowStock} ? '/parts?lowStock=true' : '/parts'">
+                    <input name="quantity" type="number" min="1" value="5" required>
+                    <button type="submit" class="button tiny secondary">Add</button>
+                </form>
+            </td>
         </tr>
         </tbody>
     </table>

@@ -47,4 +47,23 @@ class HeaderUserContextTest {
     void outsideAnHttpRequestTheUserIsSystem() {
         assertThat(userContext.currentUsername()).isEqualTo(UserContext.SYSTEM_USER);
     }
+
+    @Test
+    void withoutHeader_usesTheUserSignedInOnTheWebPages() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.getSession(true).setAttribute(HeaderUserContext.SESSION_USER, "Finance1");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+        assertThat(userContext.currentUsername()).isEqualTo("finance1");
+    }
+
+    @Test
+    void headerWinsOverTheSignedInUser() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.getSession(true).setAttribute(HeaderUserContext.SESSION_USER, "finance1");
+        request.addHeader(ApiHeaders.CURRENT_USER, "admin1");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+        assertThat(userContext.currentUsername()).isEqualTo("admin1");
+    }
 }

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Error')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav('')}"></nav>
+<main>
+    <section class="error-card">
+        <div class="status" th:text="${status}">403</div>
+        <h1 th:text="${error}">Forbidden</h1>
+        <p th:text="${message}">Only FINANCE or ADMIN can see the audit log</p>
+        <p class="hint" th:if="${status == 403}">Sign in as a user with the right role:
+            <a th:href="@{/login}">Sign in</a></p>
+        <p><a class="button secondary" th:href="@{/dashboard}">Back to the dashboard</a></p>
+    </section>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

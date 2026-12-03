@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Mechanic pay')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav('pay')}"></nav>
+<main>
+    <div th:replace="~{fragments :: messages}"></div>
+    <h1>Mechanic pay
+        <span class="code" th:text="${#temporals.format(statement.from(), 'dd/MM/yyyy') + ' – ' + #temporals.format(statement.to(), 'dd/MM/yyyy')}">01/12/2026 – 31/12/2026</span></h1>
+
+    <section class="details">
+        <div><span class="label">Payment rule</span><span th:text="${rule.description()}">60.00% of the eligible amount</span></div>
+        <div><span class="label">Changed</span>
+            <span th:text="${rule.defaultRule()} ? 'default from application.properties' : ${#temporals.format(rule.changedAt(), 'dd/MM/yyyy HH:mm')} + ' by ' + ${rule.changedBy()}">default</span></div>
+        <div><span class="label">Total pay in the period</span><strong th:text="${statement.totalPay()} + ' EUR'">105.00 EUR</strong></div>
+    </section>
+    <p class="hint">Only orders that are completed <strong>and</strong> invoiced are paid, on the invoiced labour.
+        On a shared order the pay is split by each mechanic's logged hours.</p>
+
+    <details class="form-panel" th:if="${currentUser != null and (currentUser.role.name() == 'FINANCE' or currentUser.role.name() == 'ADMIN')}">
+        <summary>Change the payment rule</summary>
+        <form method="post" th:action="@{/mechanic-pay/rule}">
+            <div class="form-grid">
+                <label>Rule
+                    <select name="type">
+                        <option th:each="t : ${ruleTypes}" th:value="${t}" th:text="${t}"
+                                th:selected="${t == rule.type()}">PERCENTAGE</option>
+                    </select>
+                </label>
+                <label>Value (percentage, or EUR per order) <input name="value" type="number" step="0.01" min="0.01"
+                       required th:value="${rule.value()}"></label>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="button">Save rule</button>
+                <span class="hint">A percentage must be above 0 and at most 100. Every change is in the audit log.</span>
+            </div>
+        </form>
+    </details>
+
+    <form class="filters" method="get" th:action="@{/mechanic-pay}">
+        <label class="field">From <input type="date" name="from" th:value="${statement.from()}"></label>
+        <label class="field">To <input type="date" name="to" th:value="${statement.to()}"></label>
+        <label class="field">Mechanic
+            <select name="mechanic">
+                <option value="">All mechanics</option>
+                <option th:each="m : ${mechanics}" th:value="${m.code}" th:text="${m.fullName}"
+                        th:selected="${m.code == mechanic}">Michael Brown</option>
+            </select>
+        </label>
+        <button type="submit" class="button">Show</button>
+    </form>
+
+    <h2>Totals per mechanic</h2>
+    <p class="empty" th:if="${statement.totals().isEmpty()}">No completed and invoiced orders in this period.</p>
+    <table th:unless="${statement.totals().isEmpty()}">
+        <thead><tr><th>Mechanic</th><th>Orders</th><th>Hours</th><th>Pay</th></tr></thead>
+        <tbody>
+        <tr th:each="t : ${statement.totals()}">
+            <td th:text="${t.mechanicName() + ' (' + t.mechanicCode() + ')'}">Michael Brown (MEC-001)</td>
+            <td class="number" th:text="${t.orders()}">1</td>
+            <td class="number" th:text="${t.hours()}">3.00</td>
+            <td class="number" th:text="${t.pay()} + ' EUR'">78.75 EUR</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2>Orders</h2>
+    <p class="empty" th:if="${statement.orders().isEmpty()}">No orders.</p>
+    <table th:unless="${statement.orders().isEmpty()}">
+        <thead><tr><th>Order</th><th>Invoice</th><th>Completed</th><th>Invoiced labour</th><th>Order pay</th><th>Split by hours</th></tr></thead>
+        <tbody>
+        <tr th:each="o : ${statement.orders()}">
+            <td><a th:href="@{/repair-orders/{code}(code=${o.orderCode()})}" th:text="${o.orderCode()}">RO-1002</a></td>
+            <td th:text="${o.invoiceCode()}">INV-0001</td>
+            <td th:text="${#temporals.format(o.completedAt(), 'dd/MM/yyyy')}">01/12/2026</td>
+            <td class="number" th:text="${o.eligibleAmount()} + ' EUR'">175.00 EUR</td>
+            <td class="number" th:text="${o.orderPay()} + ' EUR'">105.00 EUR</td>
+            <td>
+                <div th:each="s : ${o.shares()}"
+                     th:text="${s.mechanicName() + ': ' + s.hours() + ' h → ' + s.pay() + ' EUR'}">Michael Brown: 3.00 h → 78.75 EUR</div>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

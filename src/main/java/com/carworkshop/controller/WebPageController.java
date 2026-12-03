@@ -1,12 +1,20 @@
 package com.carworkshop.controller;
 
+import com.carworkshop.dto.response.PaymentRuleResponse;
 import com.carworkshop.model.Customer;
 import com.carworkshop.model.RepairOrder;
+import com.carworkshop.model.enums.AppointmentType;
+import com.carworkshop.model.enums.PaymentMethod;
+import com.carworkshop.model.enums.PaymentRuleType;
 import com.carworkshop.model.enums.RepairOrderStatus;
+import com.carworkshop.model.enums.Specialty;
 import com.carworkshop.service.AppointmentService;
+import com.carworkshop.service.AuditLogService;
+import com.carworkshop.service.AuditLogService.AuditQuery;
 import com.carworkshop.service.CostService;
 import com.carworkshop.service.CustomerService;
 import com.carworkshop.service.InvoiceService;
+import com.carworkshop.service.MechanicPayService;
 import com.carworkshop.service.MechanicService;
 import com.carworkshop.service.PartUsageService;
 import com.carworkshop.service.QuoteService;
@@ -21,11 +29,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
+import java.util.List;
 
 /**
- * Read-only web pages (Thymeleaf), linked from the navigation bar of every page.
- * They only call the services' read methods, so no user header is needed; every change is still made
- * through the REST API (/api/...), where roles are checked.
+ * The web pages (Thymeleaf), linked from the navigation bar of every page.
+ * The pages only read; their forms post to {@link WebActionController}. Most pages can be read by anyone;
+ * mechanic pay and the audit log need a FINANCE or ADMIN user signed in (the services check it).
  */
 @Controller
 public class WebPageController {
@@ -39,12 +51,15 @@ public class WebPageController {
     private final QuoteService quoteService;
     private final InvoiceService invoiceService;
     private final SparePartService sparePartService;
+    private final MechanicPayService mechanicPayService;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     public WebPageController(CustomerService customerService, AppointmentService appointmentService,
                              MechanicService mechanicService, RepairOrderService repairOrderService,
                              PartUsageService partUsageService, CostService costService, QuoteService quoteService,
-                             InvoiceService invoiceService, SparePartService sparePartService, Clock clock) {
+                             InvoiceService invoiceService, SparePartService sparePartService,
+                             MechanicPayService mechanicPayService, AuditLogService auditLogService, Clock clock) {
         this.customerService = customerService;
         this.appointmentService = appointmentService;
         this.mechanicService = mechanicService;
@@ -54,6 +69,8 @@ public class WebPageController {
         this.quoteService = quoteService;
         this.invoiceService = invoiceService;
         this.sparePartService = sparePartService;
+        this.mechanicPayService = mechanicPayService;
+        this.auditLogService = auditLogService;
         this.clock = clock;
     }
 
@@ -83,12 +100,17 @@ public class WebPageController {
         model.addAttribute("mechanic", mechanic);
         model.addAttribute("mechanics", mechanicService.listActiveMechanics(null));
         model.addAttribute("appointments", appointmentService.getAppointmentsForDay(day, mechanic));
+        // Booking form
+        model.addAttribute("customers", customerService.searchCustomers(null));
+        model.addAttribute("types", AppointmentType.values());
+        model.addAttribute("defaultStart", nextFullHour(day));
         return "appointments";
     }
 
     @GetMapping("/mechanics")
     public String mechanics(Model model) {
         model.addAttribute("mechanics", mechanicService.listActiveMechanics(null));
+        model.addAttribute("specialties", Specialty.values());
         return "mechanics";
     }
 
@@ -98,6 +120,7 @@ public class WebPageController {
         model.addAttribute("status", status);
         model.addAttribute("statuses", RepairOrderStatus.values());
         model.addAttribute("orders", repairOrderService.findOrders(null, null, null, status));
+        model.addAttribute("customers", customerService.searchCustomers(null)); // "open an order" form
         return "repair-orders";
     }
 
@@ -109,6 +132,14 @@ public class WebPageController {
         model.addAttribute("costs", costService.summarize(order));
         model.addAttribute("quotes", quoteService.listForOrder(code));
         model.addAttribute("invoice", invoiceService.findInvoiceForOrder(order).orElse(null));
+        model.addAttribute("lock", repairOrderService.getOrderLock(code));
+        // Forms
+        model.addAttribute("nextStatuses", nextStatuses(order));
+        model.addAttribute("mechanics", mechanicService.listActiveMechanics(null));
+        model.addAttribute("availableParts", sparePartService.listParts(null, false));
+        model.addAttribute("specialties", Specialty.values());
+        model.addAttribute("paymentMethods", PaymentMethod.values());
+        model.addAttribute("today", LocalDate.now(clock));
         return "repair-order";
     }
 
@@ -126,5 +157,51 @@ public class WebPageController {
         model.addAttribute("outstanding", outstanding);
         model.addAttribute("invoices", invoiceService.listInvoices(outstanding));
         return "invoices";
+    }
+
+    /** F7 pay worksheet (FINANCE/ADMIN see everybody, a mechanic only their own pay). */
+    @GetMapping("/mechanic-pay")
+    public String mechanicPay(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                              @RequestParam(required = false) String mechanic, Model model) {
+        model.addAttribute("statement", mechanicPayService.statement(from, to, mechanic));
+        model.addAttribute("rule", PaymentRuleResponse.from(mechanicPayService.getCurrentRule()));
+        model.addAttribute("ruleTypes", PaymentRuleType.values());
+        model.addAttribute("mechanics", mechanicService.listActiveMechanics(null));
+        model.addAttribute("mechanic", mechanic);
+        return "mechanic-pay";
+    }
+
+    /** F9 audit log (FINANCE / ADMIN), newest first, with the same filters as GET /api/audit. */
+    @GetMapping("/audit")
+    public String audit(@RequestParam(required = false) String order,
+                        @RequestParam(required = false) String user,
+                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                        @RequestParam(required = false) String entityType, Model model) {
+        model.addAttribute("log", auditLogService.search(new AuditQuery(order, user, from, to, entityType, null, 100)));
+        model.addAttribute("order", order);
+        model.addAttribute("user", user);
+        model.addAttribute("from", from);
+        model.addAttribute("to", to);
+        model.addAttribute("entityType", entityType);
+        return "audit";
+    }
+
+    /** The statuses the order can move to from the page (INVOICED and CLOSED come from billing). */
+    static List<RepairOrderStatus> nextStatuses(RepairOrder order) {
+        return Arrays.stream(RepairOrderStatus.values())
+                .filter(order.getStatus()::canTransitionTo)
+                .filter(status -> status != RepairOrderStatus.INVOICED && status != RepairOrderStatus.CLOSED)
+                .toList();
+    }
+
+    /** Suggested start for a new appointment: the next full hour (today) or 09:00 (another day). */
+    private LocalDateTime nextFullHour(LocalDate day) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (day.isAfter(now.toLocalDate())) {
+            return day.atTime(9, 0);
+        }
+        return now.truncatedTo(ChronoUnit.HOURS).plusHours(1);
     }
 }

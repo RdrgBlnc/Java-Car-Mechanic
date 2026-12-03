@@ -4,6 +4,7 @@
 <body>
 <nav th:replace="~{fragments :: nav('invoices')}"></nav>
 <main>
+    <div th:replace="~{fragments :: messages}"></div>
     <h1>Invoices <span class="code" th:if="${outstanding}">still owed</span></h1>
 
     <div class="filters">
@@ -31,6 +32,7 @@
         </tr>
         </tbody>
     </table>
+    <p class="hint">To issue an invoice or record a payment, open the repair order (signed in as finance1).</p>
 </main>
 <footer th:replace="~{fragments :: footer}"></footer>
 </body>

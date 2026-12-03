@@ -22,7 +22,7 @@ body {
 }
 
 header, main, footer {
-    max-width: 1100px;
+    max-width: 1240px;
     margin: 0 auto;
     padding: 0 24px;
 }
@@ -143,12 +143,12 @@ footer {
 }
 
 .topnav-inner {
-    max-width: 1100px;
+    max-width: 1240px;
     margin: 0 auto;
     padding: 0 24px;
     display: flex;
     align-items: center;
-    gap: 24px;
+    gap: 18px;
     flex-wrap: wrap;
 }
 
@@ -156,7 +156,17 @@ footer {
     color: #ffffff;
     font-weight: 700;
     text-decoration: none;
-    padding: 14px 0;
+    padding: 10px 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+}
+
+.topnav .brand .logo {
+    width: 36px;
+    height: 36px;
+    display: block;
 }
 
 .navlinks {
@@ -334,4 +344,297 @@ tr.row-alert td {
 
 table + table, table + h3 {
     margin-top: 12px;
+}
+
+/* ---------- Signed-in user (navigation bar) ---------- */
+
+.userbox {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.88rem;
+}
+
+.userbox .who {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+    text-align: right;
+}
+
+.userbox .role {
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    color: #f2c57c;
+}
+
+.userbox form {
+    margin: 0;
+}
+
+.linklike {
+    background: none;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: 6px;
+    color: #ffffff;
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 5px 10px;
+    cursor: pointer;
+}
+
+.linklike:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.button.small {
+    padding: 5px 10px;
+    font-size: 0.85rem;
+}
+
+.topnav .button.small {
+    background: #f2a93b;
+    border-color: #f2a93b;
+    color: #1f2933;
+    font-weight: 600;
+}
+
+/* ---------- Messages after a form ---------- */
+
+.messages {
+    margin-top: 16px;
+}
+
+.flash {
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin: 0 0 8px;
+    border: 1px solid;
+}
+
+.flash.ok {
+    background: #effaf3;
+    border-color: #2f8a4c;
+    color: #1d5e33;
+}
+
+.flash.warn {
+    background: #fff8e6;
+    border-color: #c98a00;
+    color: #7a5400;
+}
+
+.flash.error {
+    background: #fdeeee;
+    border-color: #b42318;
+    color: #8a1c13;
+}
+
+/* ---------- Forms ---------- */
+
+details.form-panel {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    margin: 12px 0 16px;
+}
+
+details.form-panel > summary {
+    cursor: pointer;
+    padding: 10px 16px;
+    font-weight: 600;
+    color: var(--accent);
+    list-style: none;
+}
+
+details.form-panel > summary::before {
+    content: "+ ";
+}
+
+details.form-panel[open] > summary::before {
+    content: "\2212  ";
+}
+
+details.form-panel > form, details.form-panel > .form-body {
+    padding: 4px 16px 16px;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 10px 16px;
+    align-items: end;
+}
+
+.form-grid label, .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.82rem;
+    color: var(--muted);
+}
+
+.form-grid .wide {
+    grid-column: 1 / -1;
+}
+
+.form-grid label.check {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink);
+}
+
+input, select, textarea {
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font: inherit;
+    font-size: 0.92rem;
+    background: var(--paper);
+    color: var(--ink);
+}
+
+input:focus, select:focus, textarea:focus {
+    outline: 2px solid rgba(31, 95, 139, 0.35);
+    border-color: var(--accent);
+}
+
+.form-actions {
+    margin-top: 12px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Small forms inside a table cell or a row of buttons */
+.inline-form {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    margin: 2px 4px 2px 0;
+}
+
+.inline-form input, .inline-form select {
+    padding: 4px 8px;
+    font-size: 0.85rem;
+}
+
+.inline-form input[type="number"] {
+    width: 80px;
+}
+
+.button.tiny {
+    padding: 3px 9px;
+    font-size: 0.8rem;
+}
+
+.button.danger {
+    background: var(--paper);
+    border-color: #b42318;
+    color: #b42318;
+}
+
+.actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 8px 0 4px;
+}
+
+.job-actions {
+    background: var(--background);
+    border-top: none;
+    font-size: 0.85rem;
+}
+
+.lockbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin: 12px 0;
+    font-size: 0.9rem;
+}
+
+.lockbar.mine {
+    border-color: #2f8a4c;
+    background: #effaf3;
+}
+
+.lockbar.others {
+    border-color: var(--alert);
+    background: var(--alert-background);
+}
+
+/* ---------- Sign-in page ---------- */
+
+.login-card {
+    max-width: 640px;
+    margin: 48px auto;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 28px;
+    text-align: center;
+}
+
+.login-card .logo-big {
+    width: 96px;
+    height: 96px;
+}
+
+.user-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    margin-top: 20px;
+    text-align: left;
+}
+
+.user-grid button {
+    width: 100%;
+    text-align: left;
+    background: var(--background);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font: inherit;
+    cursor: pointer;
+}
+
+.user-grid button:hover {
+    border-color: var(--accent);
+    background: #eef5fa;
+}
+
+.user-grid .name {
+    display: block;
+    font-weight: 600;
+}
+
+.user-grid .meta {
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+.error-card {
+    max-width: 640px;
+    margin: 48px auto;
+    background: var(--paper);
+    border: 1px solid #b42318;
+    border-radius: 12px;
+    padding: 28px;
+}
+
+.error-card .status {
+    font-size: 2.4rem;
+    font-weight: 700;
+    color: #b42318;
 }

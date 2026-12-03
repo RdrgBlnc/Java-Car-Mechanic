@@ -4,7 +4,33 @@
 <body>
 <nav th:replace="~{fragments :: nav('orders')}"></nav>
 <main>
+    <div th:replace="~{fragments :: messages}"></div>
     <h1>Repair orders <span class="code" th:text="${status} ?: 'active'">active</span></h1>
+
+    <details class="form-panel">
+        <summary>Open a repair order</summary>
+        <form method="post" th:action="@{/repair-orders}">
+            <div class="form-grid">
+                <label>Vehicle
+                    <select name="vehicleCode" required>
+                        <option value="">Choose a vehicle…</option>
+                        <optgroup th:each="c : ${customers}" th:label="${c.fullName + ' (' + c.code + ')'}"
+                                  th:unless="${c.vehicles.isEmpty()}">
+                            <option th:each="v : ${c.vehicles}" th:value="${v.code}"
+                                    th:text="${v.licensePlate + ' – ' + v.brand + ' ' + v.model}">1234ABC – Seat Leon</option>
+                        </optgroup>
+                    </select>
+                </label>
+                <label>Appointment code (optional) <input name="appointmentCode" placeholder="APT-1001"></label>
+                <label class="wide">Problem described by the customer
+                    <input name="problemDescription" required maxlength="500"></label>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="button">Open order</button>
+                <span class="hint">Receptionist or admin. A vehicle can only have one active order.</span>
+            </div>
+        </form>
+    </details>
 
     <form class="filters" method="get" th:action="@{/repair-orders}">
         <select name="status">

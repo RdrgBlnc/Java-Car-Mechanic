@@ -55,7 +55,8 @@ public class AccessPolicy {
     public AppUser requireCurrentUser() {
         String username = userContext.currentUsername();
         if (userContext.isSystem()) {
-            throw deny("This action requires a user: send the " + ApiHeaders.CURRENT_USER + " header");
+            throw deny("This action requires a user: sign in on the web pages or send the "
+                    + ApiHeaders.CURRENT_USER + " header");
         }
         AppUser user = appUserRepository.findByUsername(username)
                 .orElseThrow(() -> deny("Unknown user '" + username + "'"));

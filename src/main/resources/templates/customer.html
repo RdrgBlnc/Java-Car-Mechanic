@@ -5,6 +5,7 @@
 <nav th:replace="~{fragments :: nav('customers')}"></nav>
 <main>
     <p class="breadcrumb"><a th:href="@{/customers}">&larr; All customers</a></p>
+    <div th:replace="~{fragments :: messages}"></div>
     <h1><span th:text="${customer.fullName}">John Smith</span> <span class="code" th:text="${customer.code}">CUS-0001</span></h1>
 
     <section class="details">
@@ -17,9 +18,23 @@
     </section>
 
     <h2>Vehicles</h2>
+    <details class="form-panel">
+        <summary>Add a vehicle</summary>
+        <form method="post" th:action="@{/customers/{code}/vehicles(code=${customer.code})}">
+            <div class="form-grid">
+                <label>Licence plate <input name="licensePlate" required maxlength="15" placeholder="1234ABC"></label>
+                <label>Brand <input name="brand" required maxlength="40"></label>
+                <label>Model <input name="model" required maxlength="40"></label>
+                <label>Year <input name="manufactureYear" type="number" required min="1900" max="2100"></label>
+                <label>Mileage (km) <input name="mileageKm" type="number" required min="0"></label>
+                <label>VIN (optional, 17 characters) <input name="vin" minlength="17" maxlength="17"></label>
+            </div>
+            <div class="form-actions"><button type="submit" class="button">Add vehicle</button></div>
+        </form>
+    </details>
     <p class="empty" th:if="${customer.vehicles.isEmpty()}">No vehicles registered.</p>
     <table th:unless="${customer.vehicles.isEmpty()}">
-        <thead><tr><th>Code</th><th>Plate</th><th>Vehicle</th><th>Year</th><th>Mileage</th></tr></thead>
+        <thead><tr><th>Code</th><th>Plate</th><th>Vehicle</th><th>Year</th><th>Mileage</th><th>Open a repair order</th></tr></thead>
         <tbody>
         <tr th:each="v : ${customer.vehicles}">
             <td th:text="${v.code}">VEH-0001</td>
@@ -27,11 +42,20 @@
             <td th:text="${v.brand + ' ' + v.model}">Seat Leon</td>
             <td th:text="${v.manufactureYear}">2019</td>
             <td class="number" th:text="${v.mileageKm} + ' km'">85000 km</td>
+            <td>
+                <form class="inline-form" method="post" th:action="@{/repair-orders}">
+                    <input type="hidden" name="vehicleCode" th:value="${v.code}">
+                    <input type="hidden" name="back" th:value="'/customers/' + ${customer.code}">
+                    <input name="problemDescription" required maxlength="500" placeholder="Problem described by the customer">
+                    <button type="submit" class="button tiny">Open order</button>
+                </form>
+            </td>
         </tr>
         </tbody>
     </table>
 
     <h2>Appointments</h2>
+    <p><a class="button secondary" th:href="@{/appointments}">Book an appointment</a></p>
     <p class="empty" th:if="${appointments.isEmpty()}">No appointments.</p>
     <table th:unless="${appointments.isEmpty()}">
         <thead><tr><th>Code</th><th>When</th><th>Vehicle</th><th>Mechanic</th><th>Type</th><th>Status</th></tr></thead>

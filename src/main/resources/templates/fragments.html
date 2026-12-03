@@ -1,17 +1,21 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<!-- Shared pieces of every page: <head>, navigation bar and footer. -->
+<!-- Shared pieces of every page: <head>, navigation bar, messages and footer. -->
 <head th:fragment="head(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${title} + ' · Car Repair Workshop'">Car Repair Workshop</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/logo.svg}" href="../static/images/logo.svg">
     <link rel="stylesheet" th:href="@{/css/dashboard.css}" href="../static/css/dashboard.css">
 </head>
 <body>
 
 <nav class="topnav" th:fragment="nav(active)">
     <div class="topnav-inner">
-        <a class="brand" th:href="@{/dashboard}">Car Repair Workshop</a>
+        <a class="brand" th:href="@{/dashboard}">
+            <img class="logo" th:src="@{/images/logo.svg}" src="../static/images/logo.svg" alt="" width="36" height="36">
+            <span>Car Repair Workshop</span>
+        </a>
         <div class="navlinks">
             <a th:href="@{/dashboard}" th:classappend="${active == 'dashboard'} ? 'active'">Dashboard</a>
             <a th:href="@{/customers}" th:classappend="${active == 'customers'} ? 'active'">Customers</a>
@@ -20,13 +24,34 @@
             <a th:href="@{/parts}" th:classappend="${active == 'parts'} ? 'active'">Spare parts</a>
             <a th:href="@{/invoices}" th:classappend="${active == 'invoices'} ? 'active'">Invoices</a>
             <a th:href="@{/mechanics}" th:classappend="${active == 'mechanics'} ? 'active'">Mechanics</a>
+            <a th:href="@{/mechanic-pay}" th:classappend="${active == 'pay'} ? 'active'">Mechanic pay</a>
+            <a th:href="@{/audit}" th:classappend="${active == 'audit'} ? 'active'">Audit log</a>
+        </div>
+        <div class="userbox">
+            <th:block th:if="${currentUser != null}">
+                <span class="who">
+                    <strong th:text="${currentUser.fullName}">Rita Reception</strong>
+                    <span class="role" th:text="${currentUser.role}">RECEPTIONIST</span>
+                </span>
+                <form method="post" th:action="@{/logout}">
+                    <button type="submit" class="linklike">Sign out</button>
+                </form>
+            </th:block>
+            <a th:unless="${currentUser != null}" class="button small" th:href="@{/login}">Sign in</a>
         </div>
     </div>
 </nav>
 
+<!-- Result of the last form (Post/Redirect/Get): green message, amber warning or red error -->
+<div th:fragment="messages" class="messages">
+    <p class="flash ok" th:if="${message}" th:text="${message}">Customer CUS-0003 registered</p>
+    <p class="flash warn" th:if="${warning}" th:text="${warning}">Actual cost above the quote</p>
+    <p class="flash error" th:if="${error}" th:text="${error}">Only RECEPTIONIST or ADMIN can do this</p>
+</div>
+
 <footer th:fragment="footer">
-    Read-only pages. Changes are made through the REST API under <code>/api</code> with the
-    <code>X-User-Id</code> header (see <code>docs/demo/demo.http</code>)
+    Team 10 &middot; Car Repair Workshop &middot; Spring Boot + Thymeleaf
+    &middot; REST API under <code>/api</code> (<a th:href="@{/swagger-ui.html}">Swagger UI</a>)
     &middot; <a th:href="@{/h2-console}">Database console</a>
 </footer>
 

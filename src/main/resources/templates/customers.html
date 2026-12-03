@@ -4,7 +4,26 @@
 <body>
 <nav th:replace="~{fragments :: nav('customers')}"></nav>
 <main>
+    <div th:replace="~{fragments :: messages}"></div>
     <h1>Customers</h1>
+
+    <details class="form-panel">
+        <summary>New customer</summary>
+        <form method="post" th:action="@{/customers}">
+            <div class="form-grid">
+                <label>First name <input name="firstName" required maxlength="60"></label>
+                <label>Last name <input name="lastName" required maxlength="60"></label>
+                <label>Phone <input name="phone" required placeholder="+34 600 123 456"></label>
+                <label>Email <input name="email" type="email" maxlength="120"></label>
+                <label class="wide">Address <input name="address" maxlength="200"></label>
+                <label class="wide">Notes <input name="notes" maxlength="500"></label>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="button">Register customer</button>
+                <span class="hint">Receptionist or admin. The next page lets you add the customer's vehicles.</span>
+            </div>
+        </form>
+    </details>
 
     <form class="filters" method="get" th:action="@{/customers}">
         <input type="search" name="search" th:value="${search}" placeholder="Code, name, email or phone">

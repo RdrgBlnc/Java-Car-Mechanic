@@ -3,8 +3,9 @@
 <head th:replace="~{fragments :: head(${order.code})}"></head>
 <body>
 <nav th:replace="~{fragments :: nav('orders')}"></nav>
-<main>
+<main th:with="status=${order.status.name()}, working=${order.status.name() == 'IN_PROGRESS'}">
     <p class="breadcrumb"><a th:href="@{/repair-orders}">&larr; All repair orders</a></p>
+    <div th:replace="~{fragments :: messages}"></div>
     <h1>Repair order <span th:text="${order.code}">RO-1001</span>
         <span class="badge large" th:text="${order.status}">IN_PROGRESS</span></h1>
 
@@ -15,9 +16,47 @@
         <div><span class="label">Problem</span><span th:text="${order.problemDescription}">Brakes squeal</span></div>
         <div><span class="label">Opened</span>
             <span th:text="${#temporals.format(order.openedAt, 'dd/MM/yyyy HH:mm')} + ' by ' + ${order.openedBy}">01/12/2026 09:00 by reception1</span></div>
+        <div th:if="${order.appointment}"><span class="label">Appointment</span>
+            <span th:text="${order.appointment.code}">APT-1001</span></div>
         <div th:if="${order.completedAt}"><span class="label">Completed</span>
             <span th:text="${#temporals.format(order.completedAt, 'dd/MM/yyyy HH:mm')}">01/12/2026 17:00</span></div>
     </section>
+
+    <!-- F8 record lock: who is editing the order right now -->
+    <div class="lockbar" th:classappend="${lock.locked()} ? (${lock.heldByYou()} ? 'mine' : 'others')">
+        <th:block th:if="${lock.locked() and lock.heldByYou()}">
+            <strong>You are editing this order</strong>
+            <span th:text="'until ' + ${#temporals.format(lock.expiresAt(), 'HH:mm')} + ' (renewed with every change)'">until 10:15</span>
+            <form class="inline-form" method="post" th:action="@{/repair-orders/{code}/unlock(code=${order.code})}">
+                <button type="submit" class="button tiny secondary">Finish editing (release lock)</button>
+            </form>
+        </th:block>
+        <th:block th:if="${lock.locked() and !lock.heldByYou()}">
+            <strong th:text="'Read-only: ' + ${lock.lockedBy()} + ' is editing this order'">Read-only: reception1 is editing this order</strong>
+            <span th:text="'until ' + ${#temporals.format(lock.expiresAt(), 'HH:mm')}">until 10:15</span>
+            <form class="inline-form" method="post" th:action="@{/repair-orders/{code}/unlock(code=${order.code})}"
+                  th:if="${currentUser != null and currentUser.role.name() == 'ADMIN'}">
+                <button type="submit" class="button tiny danger">Release (admin)</button>
+            </form>
+        </th:block>
+        <th:block th:unless="${lock.locked()}">
+            <span>Nobody is editing this order. A change takes the lock for 15 minutes.</span>
+            <form class="inline-form" method="post" th:action="@{/repair-orders/{code}/lock(code=${order.code})}">
+                <button type="submit" class="button tiny secondary">Start editing</button>
+            </form>
+        </th:block>
+        <a class="button tiny secondary" th:href="@{/audit(order=${order.code})}">History (audit log)</a>
+    </div>
+
+    <form class="actions-row" method="post" th:action="@{/repair-orders/{code}/status(code=${order.code})}"
+          th:unless="${nextStatuses.isEmpty()}">
+        <span>Move the order to</span>
+        <select name="status">
+            <option th:each="s : ${nextStatuses}" th:value="${s}" th:text="${s}">IN_PROGRESS</option>
+        </select>
+        <button type="submit" class="button small">Change status</button>
+        <span class="hint">Quotes move it to QUOTED / APPROVED; the invoice and payments to INVOICED / CLOSED.</span>
+    </form>
 
     <h2>Costs</h2>
     <p class="warning" th:if="${costs.warning()}" th:text="${costs.warning()}">Actual cost above the quote</p>
@@ -45,26 +84,92 @@
     </section>
 
     <h2>Jobs</h2>
+    <details class="form-panel" th:if="${status == 'OPEN' or status == 'QUOTED' or status == 'APPROVED' or working}">
+        <summary>Add a job</summary>
+        <form method="post" th:action="@{/repair-orders/{code}/jobs(code=${order.code})}">
+            <div class="form-grid">
+                <label>Type
+                    <select name="type" required>
+                        <option th:each="s : ${specialties}" th:value="${s}" th:text="${s.label}">Engine and mechanics</option>
+                    </select>
+                </label>
+                <label>Estimated hours <input name="estimatedHours" type="number" min="0.01" max="200" step="0.25" required></label>
+                <label>Component / body area / electrical system <input name="detail" maxlength="100"
+                       placeholder="Brakes, rear bumper, battery…"></label>
+                <label>Fault code (electrical) <input name="faultCode" maxlength="10" placeholder="P0562"></label>
+                <label class="check"><input type="checkbox" name="paintRequired" value="true"> Needs paint (bodywork)</label>
+                <label class="wide">Description <input name="description" required maxlength="300"></label>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="button">Add job</button>
+                <span class="hint">Receptionist, admin, or a mechanic of the job's specialty.</span>
+            </div>
+        </form>
+    </details>
+
     <p class="empty" th:if="${order.jobs.isEmpty()}">No jobs yet.</p>
     <table th:unless="${order.jobs.isEmpty()}">
         <thead>
         <tr><th>#</th><th>Type</th><th>Description</th><th>Mechanics</th><th>Estimated</th><th>Logged</th><th>Done</th></tr>
         </thead>
         <tbody>
-        <tr th:each="j : ${order.jobs}">
-            <td th:text="${j.id}">1</td>
-            <td><span class="badge" th:text="${j.requiredSpecialty}">ENGINE</span></td>
-            <td th:text="${j.description}">Replace brake pads</td>
-            <td>
-                <span th:each="m, it : ${j.mechanics}" th:text="${m.fullName} + (${it.last} ? '' : ', ')">Michael Brown</span>
-                <span th:if="${j.mechanics.isEmpty()}">—</span>
-            </td>
-            <td class="number" th:text="${j.estimatedHours} + ' h'">1.50 h</td>
-            <td class="number" th:text="${j.totalHours} + ' h'">2.00 h</td>
-            <td th:text="${j.completed} ? 'Yes' : 'No'">No</td>
-        </tr>
+        <th:block th:each="j : ${order.jobs}">
+            <tr>
+                <td th:text="${j.id}">1</td>
+                <td><span class="badge" th:text="${j.requiredSpecialty}">ENGINE</span></td>
+                <td th:text="${j.description}">Replace brake pads</td>
+                <td>
+                    <span th:each="m, it : ${j.mechanics}" th:text="${m.fullName} + (${it.last} ? '' : ', ')">Michael Brown</span>
+                    <span th:if="${j.mechanics.isEmpty()}">—</span>
+                </td>
+                <td class="number" th:text="${j.estimatedHours} + ' h'">1.50 h</td>
+                <td class="number" th:text="${j.totalHours} + ' h'">2.00 h</td>
+                <td th:text="${j.completed} ? 'Yes' : 'No'">No</td>
+            </tr>
+            <tr class="job-actions" th:unless="${status == 'INVOICED' or status == 'CLOSED' or status == 'CANCELLED'}">
+                <td></td>
+                <td colspan="6">
+                    <form class="inline-form" method="post"
+                          th:action="@{/repair-orders/{code}/jobs/{id}/mechanics(code=${order.code}, id=${j.id})}">
+                        <select name="mechanicCode" required>
+                            <option value="">Assign mechanic…</option>
+                            <option th:each="m : ${mechanics}" th:value="${m.code}"
+                                    th:text="${m.fullName + ' (' + m.specialty + ')'}">Michael Brown (ENGINE)</option>
+                        </select>
+                        <button type="submit" class="button tiny secondary">Assign</button>
+                    </form>
+                    <form class="inline-form" method="post" th:if="${working and !j.completed}"
+                          th:action="@{/repair-orders/{code}/jobs/{id}/hours(code=${order.code}, id=${j.id})}">
+                        <input name="hours" type="number" min="0.25" max="12" step="0.25" placeholder="Hours" required>
+                        <input name="workDate" type="date" th:value="${today}">
+                        <input name="notes" maxlength="300" placeholder="What was done">
+                        <button type="submit" class="button tiny">Log hours</button>
+                    </form>
+                    <form class="inline-form" method="post" th:if="${!j.completed}"
+                          th:action="@{/repair-orders/{code}/jobs/{id}/parts(code=${order.code}, id=${j.id})}">
+                        <select name="partCode" required>
+                            <option value="">Spare part…</option>
+                            <option th:each="p : ${availableParts}" th:value="${p.code}"
+                                    th:text="${p.name + ' (' + p.availableQuantity + ' available, ' + p.unitPrice + ' EUR)'}">Brake pads</option>
+                        </select>
+                        <input name="quantity" type="number" min="1" value="1" required>
+                        <button type="submit" class="button tiny secondary">Add part</button>
+                    </form>
+                    <form class="inline-form" method="post" th:if="${working and !j.completed}"
+                          th:action="@{/repair-orders/{code}/jobs/{id}/complete(code=${order.code}, id=${j.id})}">
+                        <button type="submit" class="button tiny">Mark job done</button>
+                    </form>
+                    <form class="inline-form" method="post"
+                          th:action="@{/repair-orders/{code}/jobs/{id}/unlock(code=${order.code}, id=${j.id})}">
+                        <button type="submit" class="button tiny secondary">Release job lock</button>
+                    </form>
+                </td>
+            </tr>
+        </th:block>
         </tbody>
     </table>
+    <p class="hint" th:unless="${order.jobs.isEmpty()}">Only a mechanic of the job's specialty who is assigned to it can
+        log hours or mark it done; hours and used parts only while the order is IN_PROGRESS.</p>
 
     <h3 th:unless="${order.jobs.isEmpty()}">Hours worked</h3>
     <table th:unless="${order.jobs.isEmpty()}">
@@ -86,7 +191,7 @@
     <h2>Spare parts</h2>
     <p class="empty" th:if="${parts.isEmpty()}">No parts on this order.</p>
     <table th:unless="${parts.isEmpty()}">
-        <thead><tr><th>Job</th><th>Part</th><th>Quantity</th><th>Unit price</th><th>Total</th><th>Status</th></tr></thead>
+        <thead><tr><th>Job</th><th>Part</th><th>Quantity</th><th>Unit price</th><th>Total</th><th>Status</th><th></th></tr></thead>
         <tbody>
         <tr th:each="p : ${parts}">
             <td th:text="${p.job.id}">1</td>
@@ -95,14 +200,27 @@
             <td class="number" th:text="${p.unitPrice} + ' EUR'">12.50 EUR</td>
             <td class="number" th:text="${p.lineTotal} + ' EUR'">25.00 EUR</td>
             <td><span class="badge" th:text="${p.status}">CONSUMED</span></td>
+            <td>
+                <form class="inline-form" method="post" th:if="${working and (p.status.name() == 'RESERVED' or p.status.name() == 'PLANNED')}"
+                      th:action="@{/repair-orders/{code}/jobs/{job}/parts/{id}/consume(code=${order.code}, job=${p.job.id}, id=${p.id})}">
+                    <button type="submit" class="button tiny">Used</button>
+                </form>
+            </td>
         </tr>
         </tbody>
     </table>
+    <p class="hint">Parts added before work starts are PLANNED (they go into the quote); approving the quote
+        reserves them; "Used" takes them out of stock. Parts added while the order is IN_PROGRESS are used at once.</p>
 
     <h2>Quotes</h2>
+    <form class="actions-row" method="post" th:action="@{/repair-orders/{code}/quotes(code=${order.code})}"
+          th:if="${status == 'OPEN' or status == 'QUOTED'}">
+        <input name="notes" maxlength="500" placeholder="Notes for the customer (optional)">
+        <button type="submit" class="button small">Create quote from the jobs and parts</button>
+    </form>
     <p class="empty" th:if="${quotes.isEmpty()}">No quotes yet.</p>
     <table th:unless="${quotes.isEmpty()}">
-        <thead><tr><th>Quote</th><th>Labour</th><th>Parts</th><th>Total</th><th>Created</th><th>Status</th><th>Notes</th></tr></thead>
+        <thead><tr><th>Quote</th><th>Labour</th><th>Parts</th><th>Total</th><th>Created</th><th>Status</th><th>Notes</th><th></th></tr></thead>
         <tbody>
         <tr th:each="q : ${quotes}">
             <td th:text="${q.code}">QUO-0001</td>
@@ -112,12 +230,34 @@
             <td th:text="${#temporals.format(q.createdAt, 'dd/MM/yyyy HH:mm')}">01/12/2026 09:30</td>
             <td><span class="badge" th:text="${q.status}">APPROVED</span></td>
             <td th:text="${q.notes}">Valid for 15 days</td>
+            <td>
+                <form class="inline-form" method="post" th:if="${q.status.name() == 'DRAFT'}"
+                      th:action="@{/repair-orders/{code}/quotes/{quote}/send(code=${order.code}, quote=${q.code})}">
+                    <button type="submit" class="button tiny">Send to customer</button>
+                </form>
+                <form class="inline-form" method="post" th:if="${q.status.name() == 'SENT'}"
+                      th:action="@{/repair-orders/{code}/quotes/{quote}/approve(code=${order.code}, quote=${q.code})}">
+                    <button type="submit" class="button tiny">Customer approves</button>
+                </form>
+                <form class="inline-form" method="post" th:if="${q.status.isPending()}"
+                      th:action="@{/repair-orders/{code}/quotes/{quote}/reject(code=${order.code}, quote=${q.code})}">
+                    <input name="reason" maxlength="300" placeholder="Reason">
+                    <button type="submit" class="button tiny danger">Reject</button>
+                </form>
+            </td>
         </tr>
         </tbody>
     </table>
 
     <h2>Invoice</h2>
     <p class="empty" th:unless="${invoice}">Not invoiced yet.</p>
+    <form class="actions-row" method="post" th:action="@{/repair-orders/{code}/invoice(code=${order.code})}"
+          th:if="${invoice == null and status == 'COMPLETED'}">
+        <button type="submit" class="button small">Issue invoice</button>
+        <label class="check"><input type="checkbox" name="acceptOverQuote" value="true">
+            The customer accepted a total above the approved quote</label>
+        <span class="hint">Finance or admin.</span>
+    </form>
     <th:block th:if="${invoice}">
         <section class="details">
             <div><span class="label">Invoice</span><span th:text="${invoice.code}">INV-0001</span></div>
@@ -128,6 +268,18 @@
             <div th:if="${invoice.overQuoteAccepted}"><span class="label">Above the quote</span>
                 <span th:text="'+' + ${invoice.differenceFromQuote} + ' EUR, accepted by the customer'">+22.50 EUR</span></div>
         </section>
+        <form class="actions-row" method="post" th:action="@{/repair-orders/{code}/payments(code=${order.code})}"
+              th:unless="${invoice.paid}">
+            <input type="hidden" name="invoiceCode" th:value="${invoice.code}">
+            <span>Record a payment</span>
+            <input name="amount" type="number" min="0.01" step="0.01" required th:value="${invoice.outstandingAmount}">
+            <select name="method" required>
+                <option th:each="m : ${paymentMethods}" th:value="${m}" th:text="${m}">CARD</option>
+            </select>
+            <input name="reference" maxlength="60" placeholder="Reference (optional)">
+            <button type="submit" class="button small">Record payment</button>
+            <span class="hint">Finance or admin. More than what is owed is refused.</span>
+        </form>
         <table th:unless="${invoice.payments.isEmpty()}">
             <thead><tr><th>Payment</th><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Received by</th></tr></thead>
             <tbody>

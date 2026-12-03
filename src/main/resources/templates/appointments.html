@@ -4,7 +4,49 @@
 <body>
 <nav th:replace="~{fragments :: nav('appointments')}"></nav>
 <main>
+    <div th:replace="~{fragments :: messages}"></div>
     <h1>Appointments <span class="code" th:text="${#temporals.format(date, 'EEEE dd/MM/yyyy')}">Tuesday 01/12/2026</span></h1>
+
+    <details class="form-panel" th:open="${error != null}">
+        <summary>Book an appointment</summary>
+        <form method="post" th:action="@{/appointments}">
+            <div class="form-grid">
+                <label class="wide">Vehicle (and its owner)
+                    <select name="vehicleCode" required>
+                        <option value="">Choose a vehicle…</option>
+                        <optgroup th:each="c : ${customers}" th:label="${c.fullName + ' (' + c.code + ')'}"
+                                  th:unless="${c.vehicles.isEmpty()}">
+                            <option th:each="v : ${c.vehicles}" th:value="${v.code}"
+                                    th:text="${v.licensePlate + ' – ' + v.brand + ' ' + v.model}">1234ABC – Seat Leon</option>
+                        </optgroup>
+                    </select>
+                </label>
+                <label>Mechanic
+                    <select name="mechanicCode" required>
+                        <option th:each="m : ${mechanics}" th:value="${m.code}"
+                                th:text="${m.fullName + ' (' + m.specialty + ')'}">Michael Brown (ENGINE)</option>
+                    </select>
+                </label>
+                <label>Start
+                    <input type="datetime-local" name="startTime" required step="900"
+                           th:value="${defaultStart}">
+                </label>
+                <label>Duration (minutes)
+                    <input type="number" name="durationMinutes" value="60" min="15" max="480" step="15" required>
+                </label>
+                <label>Type
+                    <select name="type" required>
+                        <option th:each="t : ${types}" th:value="${t}" th:text="${t}">REPAIR</option>
+                    </select>
+                </label>
+                <label class="wide">Notes <input name="notes" maxlength="500" placeholder="What the customer told us"></label>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="button">Book appointment</button>
+                <span class="hint">Receptionist or admin. A slot that overlaps the mechanic's other appointments is refused.</span>
+            </div>
+        </form>
+    </details>
 
     <form class="filters" method="get" th:action="@{/appointments}">
         <a class="button secondary" th:href="@{/appointments(date=${previousDay}, mechanic=${mechanic})}">&larr; Previous day</a>
@@ -22,10 +64,10 @@
     <p class="empty" th:if="${appointments.isEmpty()}">No appointments on this day.</p>
     <table th:unless="${appointments.isEmpty()}">
         <thead>
-        <tr><th>Code</th><th>Time</th><th>Customer</th><th>Vehicle</th><th>Mechanic</th><th>Type</th><th>Status</th><th>Notes</th></tr>
+        <tr><th>Code</th><th>Time</th><th>Customer</th><th>Vehicle</th><th>Mechanic</th><th>Type</th><th>Status</th><th>Notes</th><th>Actions</th></tr>
         </thead>
         <tbody>
-        <tr th:each="a : ${appointments}">
+        <tr th:each="a : ${appointments}" th:with="back=${'/appointments?date=' + date}">
             <td th:text="${a.code}">APT-1001</td>
             <td th:text="${#temporals.format(a.startTime, 'HH:mm') + ' – ' + #temporals.format(a.endTime, 'HH:mm')}">10:00 – 11:00</td>
             <td><a th:href="@{/customers/{code}(code=${a.customer.code})}" th:text="${a.customer.fullName}">John Smith</a></td>
@@ -34,12 +76,39 @@
             <td th:text="${a.type}">INSPECTION</td>
             <td><span class="badge" th:text="${a.status}">CONFIRMED</span></td>
             <td th:text="${a.notes}">Brakes squeal</td>
+            <td>
+                <form class="inline-form" method="post" th:if="${a.status.name() == 'PENDING'}"
+                      th:action="@{/appointments/{code}/confirm(code=${a.code})}">
+                    <input type="hidden" name="back" th:value="${back}">
+                    <button type="submit" class="button tiny">Confirm</button>
+                </form>
+                <form class="inline-form" method="post" th:if="${a.status.name() == 'CONFIRMED'}"
+                      th:action="@{/appointments/{code}/complete(code=${a.code})}">
+                    <input type="hidden" name="back" th:value="${back}">
+                    <button type="submit" class="button tiny">Completed</button>
+                </form>
+                <form class="inline-form" method="post" th:if="${a.status.blocksTimeSlot()}"
+                      th:action="@{/appointments/{code}/missed(code=${a.code})}">
+                    <input type="hidden" name="back" th:value="${back}">
+                    <button type="submit" class="button tiny secondary">No-show</button>
+                </form>
+                <form class="inline-form" method="post" th:if="${a.status.blocksTimeSlot()}"
+                      th:action="@{/appointments/{code}/cancel(code=${a.code})}">
+                    <input type="hidden" name="back" th:value="${back}">
+                    <button type="submit" class="button tiny danger">Cancel</button>
+                </form>
+                <form class="inline-form" method="post" th:if="${a.status.blocksTimeSlot()}"
+                      th:action="@{/repair-orders}">
+                    <input type="hidden" name="vehicleCode" th:value="${a.vehicle.code}">
+                    <input type="hidden" name="appointmentCode" th:value="${a.code}">
+                    <input type="hidden" name="problemDescription" th:value="${a.notes} ?: ${a.type}">
+                    <input type="hidden" name="back" th:value="${back}">
+                    <button type="submit" class="button tiny secondary">Open repair order</button>
+                </form>
+            </td>
         </tr>
         </tbody>
     </table>
-
-    <p class="hint">To book an appointment: <code>POST /api/appointments</code> as <code>reception1</code>
-        (request 1.7 in <code>docs/demo/demo.http</code>).</p>
 </main>
 <footer th:replace="~{fragments :: footer}"></footer>
 </body>
