@@ -1,0 +1,65 @@
+@startuml inheritance-repair-jobs
+' Inheritance 1: the three kinds of repair job (package com.carworkshop.model).
+' JPA single-table inheritance: one table repair_jobs, the column job_type says which subclass a row is.
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+title Repair jobs: abstract class and specialty subclasses
+
+abstract class RepairJob <<Entity>> {
+  - id : Long
+  - repairOrder : RepairOrder
+  - description : String
+  - estimatedHours : BigDecimal
+  - completed : boolean
+  - mechanics : List<Mechanic>
+  - workLogs : List<WorkLog>
+  # RepairJob(description, estimatedHours)
+  + {abstract} getRequiredSpecialty() : Specialty
+  + getJobType() : String
+  + assignMechanic(mechanic)
+  + unassignMechanic(mechanic)
+  + logWork(mechanic, hours, date, notes, now, by) : WorkLog
+  + markCompleted()
+  + reopen()
+  + getTotalHours() : BigDecimal
+  + isAssigned(mechanic) : boolean
+}
+
+class EngineJob <<Entity>> {
+  - component : String
+  + getRequiredSpecialty() : Specialty = ENGINE
+}
+
+class BodyworkJob <<Entity>> {
+  - bodyArea : String
+  - paintRequired : Boolean
+  + getRequiredSpecialty() : Specialty = BODYWORK
+}
+
+class ElectricalJob <<Entity>> {
+  - electricalSystem : String
+  - faultCode : String
+  + getRequiredSpecialty() : Specialty = ELECTRICAL
+}
+
+enum Specialty {
+  ENGINE
+  BODYWORK
+  ELECTRICAL
+}
+
+RepairJob <|-- EngineJob
+RepairJob <|-- BodyworkJob
+RepairJob <|-- ElectricalJob
+RepairJob ..> Specialty : required specialty
+
+note right of RepairJob
+  @Inheritance(SINGLE_TABLE)
+  @DiscriminatorColumn("job_type")
+  Polymorphism: AccessPolicy compares
+  job.getRequiredSpecialty() with the
+  mechanic's specialty (rule B4),
+  whatever the subclass is.
+end note
+@enduml

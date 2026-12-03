@@ -1,0 +1,50 @@
+@startuml inheritance-exceptions
+' Inheritance 2: the exception hierarchy (package com.carworkshop.exception).
+' GlobalExceptionHandler maps each abstract group to one HTTP status, so a new exception
+' only has to extend the right group.
+hide empty members
+skinparam classAttributeIconSize 0
+left to right direction
+title Exception hierarchy and HTTP status of each group
+
+class RuntimeException
+abstract class WorkshopException
+
+abstract class ResourceNotFoundException <<404>>
+abstract class ConflictException <<409>>
+abstract class BusinessRuleException <<422>>
+class UnauthorizedActionException <<403>>
+class InvalidRequestException <<400>>
+
+RuntimeException <|-- WorkshopException
+WorkshopException <|-- ResourceNotFoundException
+WorkshopException <|-- ConflictException
+WorkshopException <|-- BusinessRuleException
+WorkshopException <|-- UnauthorizedActionException
+WorkshopException <|-- InvalidRequestException
+
+ResourceNotFoundException <|-- CustomerNotFoundException
+ResourceNotFoundException <|-- VehicleNotFoundException
+ResourceNotFoundException <|-- MechanicNotFoundException
+ResourceNotFoundException <|-- AppointmentNotFoundException
+ResourceNotFoundException <|-- RepairOrderNotFoundException
+ResourceNotFoundException <|-- RepairJobNotFoundException
+ResourceNotFoundException <|-- SparePartNotFoundException
+ResourceNotFoundException <|-- PartUsageNotFoundException
+ResourceNotFoundException <|-- QuoteNotFoundException
+ResourceNotFoundException <|-- InvoiceNotFoundException
+ResourceNotFoundException <|-- UserNotFoundException
+
+ConflictException <|-- RecordLockedException
+ConflictException <|-- AppointmentConflictException
+ConflictException <|-- DuplicateResourceException
+ConflictException <|-- ActiveRepairOrderExistsException
+
+BusinessRuleException <|-- QuoteExceededException
+BusinessRuleException <|-- InsufficientStockException
+BusinessRuleException <|-- OrderNotEligibleForPaymentException
+BusinessRuleException <|-- InvalidStatusTransitionException
+BusinessRuleException <|-- OverpaymentException
+
+InvalidRequestException <|-- InvalidPaymentRuleException
+@enduml

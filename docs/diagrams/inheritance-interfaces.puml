@@ -1,0 +1,66 @@
+@startuml inheritance-interfaces
+' Inheritance 3: interfaces and their implementations (polymorphism through interfaces).
+hide empty members
+skinparam classAttributeIconSize 0
+title Interfaces and implementations
+
+package "Mechanic pay (Strategy pattern)" {
+  interface PaymentRule {
+    + calculate(eligibleAmount : BigDecimal) : BigDecimal
+    + describe() : String
+  }
+  class PercentageRule <<record>> {
+    - percentage : BigDecimal
+  }
+  class FixedFeeRule <<record>> {
+    - fee : BigDecimal
+  }
+  PaymentRule <|.. PercentageRule
+  PaymentRule <|.. FixedFeeRule
+  class MechanicPayService
+  MechanicPayService ..> PaymentRule : uses the configured rule
+}
+
+package "Notifications (F4)" {
+  interface NotificationSender {
+    + channel() : String
+    + send(notification : Notification)
+  }
+  class ConsoleSender
+  class DbLogSender
+  NotificationSender <|.. ConsoleSender
+  NotificationSender <|.. DbLogSender
+  class NotificationService
+  NotificationService ..> "*" NotificationSender : sends through every sender
+}
+
+package "Current user" {
+  interface UserContext {
+    + currentUsername() : String
+    + isSystem() : boolean
+  }
+  class HeaderUserContext {
+    + SESSION_USER : String
+  }
+  UserContext <|.. HeaderUserContext
+  class AccessPolicy
+  AccessPolicy ..> UserContext
+  note bottom of HeaderUserContext
+    REST API: X-User-Id header
+    Web pages: user signed in on /login
+    (kept in the HTTP session)
+  end note
+}
+
+package "Spring Data repositories" {
+  interface "JpaRepository<T, ID>" as JpaRepository
+  interface "JpaSpecificationExecutor<T>" as JpaSpecificationExecutor
+  interface RepairOrderRepository
+  interface AuditEntryRepository
+  interface "CustomerRepository, VehicleRepository, ..." as OtherRepositories
+  JpaRepository <|-- RepairOrderRepository
+  JpaRepository <|-- AuditEntryRepository
+  JpaSpecificationExecutor <|-- AuditEntryRepository
+  JpaRepository <|-- OtherRepositories
+}
+@enduml
