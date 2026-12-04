@@ -11,7 +11,10 @@ Git repository: https://github.com/RdrgBlnc/Java-Car-Mechanic.git
 - Java 21 (JDK)
 - Maven 3.9+, or the Maven wrapper included in the project (`mvnw` / `mvnw.cmd`)
 
-No database setup is needed: the app uses an in-memory H2 database.
+No database setup is needed: the app uses an H2 database stored in the file `data/carworkshop.mv.db`
+(created next to where you start it). Data you create is kept between runs; the demo data is loaded only
+the first time. To start again from scratch, stop the app and delete the `data` folder.
+The tests always use a separate in-memory database (`src/test/resources/config/application.properties`).
 
 ## Build and run
 
@@ -32,7 +35,7 @@ Then open:
   use parts, quotes, invoices, payments, pay rule); every form goes through the same service as the API.
 - Swagger UI (REST API, try it with the `X-User-Id` field): http://localhost:8080/swagger-ui.html
 - API: http://localhost:8080/api/customers, with the header `X-User-Id: reception1` for changes
-- H2 console: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:carworkshop`, user `sa`, no password)
+- H2 console: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:file:./data/carworkshop`, user `sa`, no password)
 
 Running instructions for the grader: [`docs/Team10_RunningInstructions.txt`](docs/Team10_RunningInstructions.txt).
 User guide (all roles): [`docs/user-guide/user-guide.md`](docs/user-guide/user-guide.md).

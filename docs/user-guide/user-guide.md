@@ -18,8 +18,9 @@ java -jar Team10_CarWorkshop.jar
 
 Java 21 is the only requirement. Open **http://localhost:8080** in a browser. The application starts
 with demo data (invented): customers John Smith and Mary Jones, three mechanics, eleven spare parts,
-today's appointments and two repair orders. All data is in memory and starts again from the demo data
-every time the application is restarted.
+today's appointments and two repair orders. Everything is saved in the file `data/carworkshop.mv.db`
+(in the folder you start the application from), so what you create is still there after a restart. To start
+again from the demo data, stop the application and delete the `data` folder.
 
 ## 2. Sign in
 

@@ -6,7 +6,7 @@ subtitle: "CP2 Final Project – Team 10 – Final report"
 # Car Repair Workshop Management System – Final report
 
 **Team 10:** Nicolas (Person A), Laura (Person B), Rodrigo (Person C), Iciar (Person D)
-**Technology:** Java 21, Spring Boot 3.5, Maven, H2 (in memory), Spring Data JPA, Thymeleaf, JUnit 5,
+**Technology:** Java 21, Spring Boot 3.5, Maven, H2 (database file), Spring Data JPA, Thymeleaf, JUnit 5,
 Mockito, JaCoCo, springdoc (Swagger UI)
 **Repository:** https://github.com/RdrgBlnc/Java-Car-Mechanic.git
 
@@ -67,7 +67,9 @@ Everybody can read; every change checks the role in the service layer and return
 
 ## 3. Use cases
 
-The use-case diagram is `docs/diagrams/use-case.puml`.
+The use-case diagram is `docs/diagrams/use-case.puml` (Figure 0, PNG in `docs/diagrams/png/`).
+
+![Figure 0 – Use cases](../diagrams/png/use-case.png)
 
 | Actor | Use cases |
 |---|---|
@@ -83,7 +85,8 @@ The use-case diagram is `docs/diagrams/use-case.puml`.
 The domain model has 17 entities in the package `model`. Figure 1 shows the main classes with their
 most important fields and methods and the multiplicities of the JPA relationships. The complete
 diagrams, with every field, are the PlantUML sources `docs/diagrams/class-diagram.puml` (domain model)
-and `docs/diagrams/class-diagram-design.puml` (layers and patterns).
+and `docs/diagrams/class-diagram-design.puml` (layers and patterns), exported as
+`docs/diagrams/png/class-diagram.png` and `class-diagram-design.png`.
 
 ![Figure 1 – Domain model](../diagrams/png/domain-model-generated.png)
 
@@ -304,8 +307,10 @@ exceptions. Time is fixed with a `Clock` (1 December 2026, 09:00, Europe/Madrid)
 - **Mechanic pay** is calculated, not stored: there is no "paid to the mechanic" record, and a past
   period is recalculated with the rule in force now. One rule for all mechanics.
 - **No VAT**; prices are final prices.
-- **In-memory database.** Data is lost when the application stops (by design for the project). A file
-  or server database only needs a different `spring.datasource.url`.
+- **Embedded file database.** The data is kept in the H2 file `data/carworkshop.mv.db`, so only one
+  copy of the application can use it at a time and there is no backup. A server database (PostgreSQL,
+  MySQL) only needs a different `spring.datasource.url` and driver. Schema changes are applied with
+  `ddl-auto=update`; a real deployment would use migrations (Flyway).
 - **Notifications** are written to the console and a table; a real email/SMS channel would be one new
   `NotificationSender`.
 

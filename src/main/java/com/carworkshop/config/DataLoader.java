@@ -72,6 +72,7 @@ import java.util.Map;
  * The services check the current user's role, and there is no user at start-up, so this class uses the
  * entities and repositories directly; the entities still validate every value. Safe to run more than once:
  * users are created only when missing, and the workshop data only when there are no customers yet.
+ * The database is a file kept between runs, so the workshop data is loaded on the first start only.
  * Switch it off with {@code workshop.demo-data=false} (e.g. to follow the docs/requests/*.http files
  * from an empty database).
  */

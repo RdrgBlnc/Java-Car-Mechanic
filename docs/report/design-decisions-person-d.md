@@ -85,7 +85,8 @@ reading can never change an entry. `GET /api/audit` takes optional filters that 
   entities and repositories directly. The entities still validate every value, and the loader does what
   the services would (reserve parts on approval, audit entries for orders, quotes, invoice and payment).
 - **No duplicates**: users are created only when missing; workshop data only when there are no customers.
-  H2 starts empty on every run (`create-drop`), so in practice it loads once per start.
+  The database is a file kept between runs (`ddl-auto=update`), so the demo data is loaded on the first
+  start only; a later start finds the customers and leaves everything as it is.
 - Integration tests that build their own data switch it off (`workshop.seed-users=false`,
   `workshop.demo-data=false`); `DemoDataIntegrationTest` starts the whole app with it on, on its own
   in-memory database.

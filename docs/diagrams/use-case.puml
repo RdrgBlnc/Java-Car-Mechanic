@@ -30,7 +30,7 @@ rectangle "Car Repair Workshop" {
     usecase "Assign mechanics" as UC_ASSIGN
     usecase "Log hours" as UC_HOURS
     usecase "Take / release\nedit lock" as UC_LOCK
-    usecase "Send \"car ready\" notice" as UC_READY
+    usecase "Send 'car ready' notice" as UC_READY
   }
   package "F5 Stock" {
     usecase "Maintain parts catalogue" as UC_PART

@@ -3,7 +3,8 @@ Team 10 - CP2 Final Project
 
 1. WHAT YOU NEED
    - Java 21 (JDK or JRE). Check with:  java -version
-   - Nothing else: the database (H2) runs in memory inside the application. No setup, no
+   - Nothing else: the database (H2) runs inside the application and is saved in the file
+     data/carworkshop.mv.db, in the folder you start the application from. No setup, no
      installation, no internet connection needed.
 
 2. START THE APPLICATION
@@ -12,7 +13,10 @@ Team 10 - CP2 Final Project
        java -jar Team10_CarWorkshop.jar
 
    Wait for the line "Started CarWorkshopApplication" (about 10 seconds).
-   Stop it with Ctrl+C. Every start begins again with the same demo data.
+   Stop it with Ctrl+C. Everything you created is saved and is still there the next time you
+   start it. The demo data is loaded only the first time (when the database is empty).
+   To start again from the demo data: stop the application and delete the "data" folder.
+   Only one copy of the application can use the database at a time.
 
    If port 8080 is already in use:
        java -jar Team10_CarWorkshop.jar --server.port=8081
@@ -28,7 +32,7 @@ Team 10 - CP2 Final Project
    - Sign in:        http://localhost:8080/login
    - REST API docs:  http://localhost:8080/swagger-ui.html
    - Database:       http://localhost:8080/h2-console
-                     JDBC URL jdbc:h2:mem:carworkshop, user sa, no password
+                     JDBC URL jdbc:h2:file:./data/carworkshop, user sa, no password
 
 4. LOGIN FOR EVERY ROLE
    On the sign-in page click one of these users (no password). In the REST API send the
@@ -44,7 +48,7 @@ Team 10 - CP2 Final Project
    finance1     Frank Finance    FINANCE (invoices, payments, mechanic pay, audit log)
    admin1       Alex Admin       ADMIN (everything, releases locks)
 
-5. SAMPLE DATA TO TRY (loaded at every start, all invented)
+5. SAMPLE DATA TO TRY (loaded on the first start, all invented)
    - Customers: John Smith CUS-0001 (Seat Leon 1234ABC, Toyota Corolla 5678DEF),
                 Mary Jones CUS-0002 (Renault Clio 9012GHJ)
    - Mechanics of three specialties: MEC-001 engine, MEC-002 bodywork, MEC-003 electrical

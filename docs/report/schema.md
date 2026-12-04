@@ -1,7 +1,8 @@
 # Database schema (D8)
 
-The database is H2 in memory. Hibernate creates the tables from the JPA entities at start-up
-(`spring.jpa.hibernate.ddl-auto=create-drop`). There is no hand-written SQL. The exact DDL that
+The database is H2, saved in the file `data/carworkshop.mv.db` so the data is kept between runs. Hibernate
+creates the tables from the JPA entities on the first start and keeps them afterwards
+(`spring.jpa.hibernate.ddl-auto=update`). The tests use a fresh in-memory database instead. There is no hand-written SQL. The exact DDL that
 Hibernate produces is saved in [`../diagrams/schema.sql`](../diagrams/schema.sql). This page and the
 diagrams were checked against that file.
 

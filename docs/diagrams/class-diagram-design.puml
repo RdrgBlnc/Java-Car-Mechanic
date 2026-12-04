@@ -1,4 +1,5 @@
 @startuml class-diagram-design
+set separator none
 ' UML class diagram of the design: layers, interfaces and the patterns we use.
 ' Entities are drawn without members here; see class-diagram.puml for the domain model.
 ' Render with the IntelliJ "PlantUML Integration" plugin or https://www.plantuml.com/plantuml
@@ -21,7 +22,7 @@ package "security" {
     + isSystem() : boolean
   }
   class HeaderUserContext {
-    reads X-User-Id
+    reads X-User-Id or the web sign-in (session)
   }
   class AccessPolicy {
     + requireCurrentUser() : AppUser
@@ -193,7 +194,7 @@ note bottom of NotificationSender
 end note
 
 note bottom of UserContext
-  D7: Spring Security replaces HeaderUserContext
+  Future work: Spring Security can replace HeaderUserContext
   with another implementation; services do not change.
 end note
 @enduml

@@ -16,7 +16,7 @@ made for one purpose.
 
 | Layer | Example for a customer | Shape | Why |
 |---|---|---|---|
-| Database table | `customers` row | columns, `id` primary key, `code` unique | Stored by H2 (in memory) |
+| Database table | `customers` row | columns, `id` primary key, `code` unique | Stored by H2 in the file `data/carworkshop.mv.db` |
 | JPA entity | `model.Customer` | class with private fields, no setters, validated in the constructor | Business rules live with the data (encapsulation) |
 | Request DTO | `dto.request.CustomerRequest` | Java `record` with Bean Validation annotations | What a client may send; checked before the service runs |
 | Response DTO | `dto.response.CustomerResponse` | Java `record` built by `from(entity)` | What a client sees; never exposes ids or lazy relations |
@@ -333,8 +333,9 @@ queries such as `findByStatusInAndCompletedAtBetweenOrderByCompletedAtAsc`.
 
 ## 4. Sample data at start-up
 
-`config/DataLoader` fills the empty in-memory database every time the application starts
-(`workshop.demo-data=true`, the default). All data is invented.
+`config/DataLoader` fills the database the first time the application starts, when it is still empty
+(`workshop.demo-data=true`, the default). Later starts keep whatever is in the database file. All data is
+invented.
 
 | Table | Rows | Content |
 |---|---|---|
