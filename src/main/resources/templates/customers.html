@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head('Customers')}"></head>
+<html lang="en">
+<head data-th-replace="~{fragments :: head('Customers')}"></head>
 <body>
-<nav th:replace="~{fragments :: nav('customers')}"></nav>
+<nav data-th-replace="~{fragments :: nav('customers')}"></nav>
 <main>
-    <div th:replace="~{fragments :: messages}"></div>
+    <div data-th-replace="~{fragments :: messages}"></div>
     <h1>Customers</h1>
 
     <details class="form-panel">
         <summary>New customer</summary>
-        <form method="post" th:action="@{/customers}">
+        <form method="post" data-th-action="@{/customers}">
             <div class="form-grid">
                 <label>First name <input name="firstName" required maxlength="60"></label>
                 <label>Last name <input name="lastName" required maxlength="60"></label>
@@ -25,29 +25,29 @@
         </form>
     </details>
 
-    <form class="filters" method="get" th:action="@{/customers}">
-        <input type="search" name="search" th:value="${search}" placeholder="Code, name, email or phone">
+    <form class="filters" method="get" data-th-action="@{/customers}">
+        <input type="search" name="search" data-th-value="${search}" placeholder="Code, name, email or phone">
         <button type="submit" class="button">Search</button>
-        <a class="button secondary" th:href="@{/customers}">Show all</a>
+        <a class="button secondary" data-th-href="@{/customers}">Show all</a>
     </form>
 
-    <p class="empty" th:if="${customers.isEmpty()}">No customers found.</p>
-    <table th:unless="${customers.isEmpty()}">
+    <p class="empty" data-th-if="${customers.isEmpty()}">No customers found.</p>
+    <table data-th-unless="${customers.isEmpty()}">
         <thead>
         <tr><th>Code</th><th>Name</th><th>Phone</th><th>Email</th><th>Vehicles</th><th>Since</th></tr>
         </thead>
         <tbody>
-        <tr th:each="c : ${customers}">
-            <td><a th:href="@{/customers/{code}(code=${c.code})}" th:text="${c.code}">CUS-0001</a></td>
-            <td><a th:href="@{/customers/{code}(code=${c.code})}" th:text="${c.fullName}">John Smith</a></td>
-            <td th:text="${c.phone}">+34 600 000 000</td>
-            <td th:text="${c.email}">john@example.com</td>
-            <td class="number" th:text="${c.vehicles.size()}">2</td>
-            <td th:text="${#temporals.format(c.registrationDate, 'dd/MM/yyyy')}">01/12/2026</td>
+        <tr data-th-each="c : ${customers}">
+            <td><a data-th-href="@{/customers/{code}(code=${c.code})}" data-th-text="${c.code}">CUS-0001</a></td>
+            <td><a data-th-href="@{/customers/{code}(code=${c.code})}" data-th-text="${c.fullName}">John Smith</a></td>
+            <td data-th-text="${c.phone}">+34 600 000 000</td>
+            <td data-th-text="${c.email}">john@example.com</td>
+            <td class="number" data-th-text="${c.vehicles.size()}">2</td>
+            <td data-th-text="${#temporals.format(c.registrationDate, 'dd/MM/yyyy')}">01/12/2026</td>
         </tr>
         </tbody>
     </table>
 </main>
-<footer th:replace="~{fragments :: footer}"></footer>
+<footer data-th-replace="~{fragments :: footer}"></footer>
 </body>
 </html>

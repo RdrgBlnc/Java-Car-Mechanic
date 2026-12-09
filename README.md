@@ -1,6 +1,6 @@
 # Car Repair Workshop Management System
 
-<img src="src/main/resources/static/images/logo.svg" alt="Logo" width="72" align="right">
+<img src="src/main/resources/static/images/logo.svg" alt="Logo" width="72">
 
 Final project (CP2), Team 10. Spring Boot 3 + Java 21 + Maven + H2 + Thymeleaf.
 

@@ -1,96 +1,96 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head(${order.code})}"></head>
+<html lang="en">
+<head data-th-replace="~{fragments :: head(${order.code})}"></head>
 <body>
-<nav th:replace="~{fragments :: nav('orders')}"></nav>
-<main th:with="status=${order.status.name()}, working=${order.status.name() == 'IN_PROGRESS'}">
-    <p class="breadcrumb"><a th:href="@{/repair-orders}">&larr; All repair orders</a></p>
-    <div th:replace="~{fragments :: messages}"></div>
-    <h1>Repair order <span th:text="${order.code}">RO-1001</span>
-        <span class="badge large" th:text="${order.status}">IN_PROGRESS</span></h1>
+<nav data-th-replace="~{fragments :: nav('orders')}"></nav>
+<main data-th-with="status=${order.status.name()}, working=${order.status.name() == 'IN_PROGRESS'}">
+    <p class="breadcrumb"><a data-th-href="@{/repair-orders}">&larr; All repair orders</a></p>
+    <div data-th-replace="~{fragments :: messages}"></div>
+    <h1>Repair order <span data-th-text="${order.code}">RO-1001</span>
+        <span class="badge large" data-th-text="${order.status}">IN_PROGRESS</span></h1>
 
     <section class="details">
         <div><span class="label">Customer</span>
-            <a th:href="@{/customers/{code}(code=${order.customer.code})}" th:text="${order.customer.fullName}">John Smith</a></div>
-        <div><span class="label">Vehicle</span><span th:text="${order.vehicle.description}">Seat Leon (1234ABC)</span></div>
-        <div><span class="label">Problem</span><span th:text="${order.problemDescription}">Brakes squeal</span></div>
+            <a data-th-href="@{/customers/{code}(code=${order.customer.code})}" data-th-text="${order.customer.fullName}">John Smith</a></div>
+        <div><span class="label">Vehicle</span><span data-th-text="${order.vehicle.description}">Seat Leon (1234ABC)</span></div>
+        <div><span class="label">Problem</span><span data-th-text="${order.problemDescription}">Brakes squeal</span></div>
         <div><span class="label">Opened</span>
-            <span th:text="${#temporals.format(order.openedAt, 'dd/MM/yyyy HH:mm')} + ' by ' + ${order.openedBy}">01/12/2026 09:00 by reception1</span></div>
-        <div th:if="${order.appointment}"><span class="label">Appointment</span>
-            <span th:text="${order.appointment.code}">APT-1001</span></div>
-        <div th:if="${order.completedAt}"><span class="label">Completed</span>
-            <span th:text="${#temporals.format(order.completedAt, 'dd/MM/yyyy HH:mm')}">01/12/2026 17:00</span></div>
+            <span data-th-text="${#temporals.format(order.openedAt, 'dd/MM/yyyy HH:mm')} + ' by ' + ${order.openedBy}">01/12/2026 09:00 by reception1</span></div>
+        <div data-th-if="${order.appointment}"><span class="label">Appointment</span>
+            <span data-th-text="${order.appointment.code}">APT-1001</span></div>
+        <div data-th-if="${order.completedAt}"><span class="label">Completed</span>
+            <span data-th-text="${#temporals.format(order.completedAt, 'dd/MM/yyyy HH:mm')}">01/12/2026 17:00</span></div>
     </section>
 
     <!-- F8 record lock: who is editing the order right now -->
-    <div class="lockbar" th:classappend="${lock.locked()} ? (${lock.heldByYou()} ? 'mine' : 'others')">
-        <th:block th:if="${lock.locked() and lock.heldByYou()}">
+    <div class="lockbar" data-th-classappend="${lock.locked()} ? (${lock.heldByYou()} ? 'mine' : 'others')">
+        <div data-th-if="${lock.locked() and lock.heldByYou()}" data-th-remove="tag">
             <strong>You are editing this order</strong>
-            <span th:text="'until ' + ${#temporals.format(lock.expiresAt(), 'HH:mm')} + ' (renewed with every change)'">until 10:15</span>
-            <form class="inline-form" method="post" th:action="@{/repair-orders/{code}/unlock(code=${order.code})}">
+            <span data-th-text="'until ' + ${#temporals.format(lock.expiresAt(), 'HH:mm')} + ' (renewed with every change)'">until 10:15</span>
+            <form class="inline-form" method="post" data-th-action="@{/repair-orders/{code}/unlock(code=${order.code})}">
                 <button type="submit" class="button tiny secondary">Finish editing (release lock)</button>
             </form>
-        </th:block>
-        <th:block th:if="${lock.locked() and !lock.heldByYou()}">
-            <strong th:text="'Read-only: ' + ${lock.lockedBy()} + ' is editing this order'">Read-only: reception1 is editing this order</strong>
-            <span th:text="'until ' + ${#temporals.format(lock.expiresAt(), 'HH:mm')}">until 10:15</span>
-            <form class="inline-form" method="post" th:action="@{/repair-orders/{code}/unlock(code=${order.code})}"
-                  th:if="${currentUser != null and currentUser.role.name() == 'ADMIN'}">
+        </div>
+        <div data-th-if="${lock.locked() and !lock.heldByYou()}" data-th-remove="tag">
+            <strong data-th-text="'Read-only: ' + ${lock.lockedBy()} + ' is editing this order'">Read-only: reception1 is editing this order</strong>
+            <span data-th-text="'until ' + ${#temporals.format(lock.expiresAt(), 'HH:mm')}">until 10:15</span>
+            <form class="inline-form" method="post" data-th-action="@{/repair-orders/{code}/unlock(code=${order.code})}"
+                  data-th-if="${currentUser != null and currentUser.role.name() == 'ADMIN'}">
                 <button type="submit" class="button tiny danger">Release (admin)</button>
             </form>
-        </th:block>
-        <th:block th:unless="${lock.locked()}">
+        </div>
+        <div data-th-unless="${lock.locked()}" data-th-remove="tag">
             <span>Nobody is editing this order. A change takes the lock for 15 minutes.</span>
-            <form class="inline-form" method="post" th:action="@{/repair-orders/{code}/lock(code=${order.code})}">
+            <form class="inline-form" method="post" data-th-action="@{/repair-orders/{code}/lock(code=${order.code})}">
                 <button type="submit" class="button tiny secondary">Start editing</button>
             </form>
-        </th:block>
-        <a class="button tiny secondary" th:href="@{/audit(order=${order.code})}">History (audit log)</a>
+        </div>
+        <a class="button tiny secondary" data-th-href="@{/audit(order=${order.code})}">History (audit log)</a>
     </div>
 
-    <form class="actions-row" method="post" th:action="@{/repair-orders/{code}/status(code=${order.code})}"
-          th:unless="${nextStatuses.isEmpty()}">
+    <form class="actions-row" method="post" data-th-action="@{/repair-orders/{code}/status(code=${order.code})}"
+          data-th-unless="${nextStatuses.isEmpty()}">
         <span>Move the order to</span>
         <select name="status">
-            <option th:each="s : ${nextStatuses}" th:value="${s}" th:text="${s}">IN_PROGRESS</option>
+            <option data-th-each="s : ${nextStatuses}" data-th-value="${s}" data-th-text="${s}">IN_PROGRESS</option>
         </select>
         <button type="submit" class="button small">Change status</button>
         <span class="hint">Quotes move it to QUOTED / APPROVED; the invoice and payments to INVOICED / CLOSED.</span>
     </form>
 
     <h2>Costs</h2>
-    <p class="warning" th:if="${costs.warning()}" th:text="${costs.warning()}">Actual cost above the quote</p>
+    <p class="warning" data-th-if="${costs.warning()}" data-th-text="${costs.warning()}">Actual cost above the quote</p>
     <section class="tiles">
         <div class="tile">
             <span class="label">Current estimate</span>
-            <span class="value" th:text="${costs.estimatedTotal()} + ' EUR'">92.50 EUR</span>
+            <span class="value" data-th-text="${costs.estimatedTotal()} + ' EUR'">92.50 EUR</span>
         </div>
         <div class="tile">
             <span class="label">Approved quote</span>
-            <span class="value" th:text="${costs.quotedTotal()} != null ? ${costs.quotedTotal()} + ' EUR' : '—'">92.50 EUR</span>
+            <span class="value" data-th-text="${costs.quotedTotal()} != null ? ${costs.quotedTotal()} + ' EUR' : '—'">92.50 EUR</span>
         </div>
-        <div class="tile" th:classappend="${costs.overQuote()} ? 'alert'">
+        <div class="tile" data-th-classappend="${costs.overQuote()} ? 'alert'">
             <span class="label">Actual (labour + parts)</span>
-            <span class="value" th:text="${costs.actualTotal()} + ' EUR'">115.00 EUR</span>
+            <span class="value" data-th-text="${costs.actualTotal()} + ' EUR'">115.00 EUR</span>
         </div>
         <div class="tile">
             <span class="label">Invoiced</span>
-            <span class="value" th:text="${costs.invoicedTotal()} != null ? ${costs.invoicedTotal()} + ' EUR' : '—'">115.00 EUR</span>
+            <span class="value" data-th-text="${costs.invoicedTotal()} != null ? ${costs.invoicedTotal()} + ' EUR' : '—'">115.00 EUR</span>
         </div>
-        <div class="tile" th:classappend="${costs.outstandingAmount() != null and costs.outstandingAmount().signum() > 0} ? 'alert'">
+        <div class="tile" data-th-classappend="${costs.outstandingAmount() != null and costs.outstandingAmount().signum() > 0} ? 'alert'">
             <span class="label">Still owed</span>
-            <span class="value" th:text="${costs.outstandingAmount()} != null ? ${costs.outstandingAmount()} + ' EUR' : '—'">15.00 EUR</span>
+            <span class="value" data-th-text="${costs.outstandingAmount()} != null ? ${costs.outstandingAmount()} + ' EUR' : '—'">15.00 EUR</span>
         </div>
     </section>
 
     <h2>Jobs</h2>
-    <details class="form-panel" th:if="${status == 'OPEN' or status == 'QUOTED' or status == 'APPROVED' or working}">
+    <details class="form-panel" data-th-if="${status == 'OPEN' or status == 'QUOTED' or status == 'APPROVED' or working}">
         <summary>Add a job</summary>
-        <form method="post" th:action="@{/repair-orders/{code}/jobs(code=${order.code})}">
+        <form method="post" data-th-action="@{/repair-orders/{code}/jobs(code=${order.code})}">
             <div class="form-grid">
                 <label>Type
                     <select name="type" required>
-                        <option th:each="s : ${specialties}" th:value="${s}" th:text="${s.label}">Engine and mechanics</option>
+                        <option data-th-each="s : ${specialties}" data-th-value="${s}" data-th-text="${s.label}">Engine and mechanics</option>
                     </select>
                 </label>
                 <label>Estimated hours <input name="estimatedHours" type="number" min="0.01" max="200" step="0.25" required></label>
@@ -107,102 +107,98 @@
         </form>
     </details>
 
-    <p class="empty" th:if="${order.jobs.isEmpty()}">No jobs yet.</p>
-    <table th:unless="${order.jobs.isEmpty()}">
+    <p class="empty" data-th-if="${order.jobs.isEmpty()}">No jobs yet.</p>
+    <table data-th-unless="${order.jobs.isEmpty()}">
         <thead>
         <tr><th>#</th><th>Type</th><th>Description</th><th>Mechanics</th><th>Estimated</th><th>Logged</th><th>Done</th></tr>
         </thead>
-        <tbody>
-        <th:block th:each="j : ${order.jobs}">
+        <tbody data-th-each="j : ${order.jobs}">
             <tr>
-                <td th:text="${j.id}">1</td>
-                <td><span class="badge" th:text="${j.requiredSpecialty}">ENGINE</span></td>
-                <td th:text="${j.description}">Replace brake pads</td>
+                <td data-th-text="${j.id}">1</td>
+                <td><span class="badge" data-th-text="${j.requiredSpecialty}">ENGINE</span></td>
+                <td data-th-text="${j.description}">Replace brake pads</td>
                 <td>
-                    <span th:each="m, it : ${j.mechanics}" th:text="${m.fullName} + (${it.last} ? '' : ', ')">Michael Brown</span>
-                    <span th:if="${j.mechanics.isEmpty()}">—</span>
+                    <span data-th-each="m, it : ${j.mechanics}" data-th-text="${m.fullName} + (${it.last} ? '' : ', ')">Michael Brown</span>
+                    <span data-th-if="${j.mechanics.isEmpty()}">—</span>
                 </td>
-                <td class="number" th:text="${j.estimatedHours} + ' h'">1.50 h</td>
-                <td class="number" th:text="${j.totalHours} + ' h'">2.00 h</td>
-                <td th:text="${j.completed} ? 'Yes' : 'No'">No</td>
+                <td class="number" data-th-text="${j.estimatedHours} + ' h'">1.50 h</td>
+                <td class="number" data-th-text="${j.totalHours} + ' h'">2.00 h</td>
+                <td data-th-text="${j.completed} ? 'Yes' : 'No'">No</td>
             </tr>
-            <tr class="job-actions" th:unless="${status == 'INVOICED' or status == 'CLOSED' or status == 'CANCELLED'}">
+            <tr class="job-actions" data-th-unless="${status == 'INVOICED' or status == 'CLOSED' or status == 'CANCELLED'}">
                 <td></td>
                 <td colspan="6">
                     <form class="inline-form" method="post"
-                          th:action="@{/repair-orders/{code}/jobs/{id}/mechanics(code=${order.code}, id=${j.id})}">
+                          data-th-action="@{/repair-orders/{code}/jobs/{id}/mechanics(code=${order.code}, id=${j.id})}">
                         <select name="mechanicCode" required>
                             <option value="">Assign mechanic…</option>
-                            <option th:each="m : ${mechanics}" th:value="${m.code}"
-                                    th:text="${m.fullName + ' (' + m.specialty + ')'}">Michael Brown (ENGINE)</option>
+                            <option data-th-each="m : ${mechanics}" data-th-value="${m.code}"
+                                    data-th-text="${m.fullName + ' (' + m.specialty + ')'}">Michael Brown (ENGINE)</option>
                         </select>
                         <button type="submit" class="button tiny secondary">Assign</button>
                     </form>
-                    <form class="inline-form" method="post" th:if="${working and !j.completed}"
-                          th:action="@{/repair-orders/{code}/jobs/{id}/hours(code=${order.code}, id=${j.id})}">
+                    <form class="inline-form" method="post" data-th-if="${working and !j.completed}"
+                          data-th-action="@{/repair-orders/{code}/jobs/{id}/hours(code=${order.code}, id=${j.id})}">
                         <input name="hours" type="number" min="0.25" max="12" step="0.25" placeholder="Hours" required>
-                        <input name="workDate" type="date" th:value="${today}">
+                        <input name="workDate" type="date" data-th-value="${today}">
                         <input name="notes" maxlength="300" placeholder="What was done">
                         <button type="submit" class="button tiny">Log hours</button>
                     </form>
-                    <form class="inline-form" method="post" th:if="${!j.completed}"
-                          th:action="@{/repair-orders/{code}/jobs/{id}/parts(code=${order.code}, id=${j.id})}">
+                    <form class="inline-form" method="post" data-th-if="${!j.completed}"
+                          data-th-action="@{/repair-orders/{code}/jobs/{id}/parts(code=${order.code}, id=${j.id})}">
                         <select name="partCode" required>
                             <option value="">Spare part…</option>
-                            <option th:each="p : ${availableParts}" th:value="${p.code}"
-                                    th:text="${p.name + ' (' + p.availableQuantity + ' available, ' + p.unitPrice + ' EUR)'}">Brake pads</option>
+                            <option data-th-each="p : ${availableParts}" data-th-value="${p.code}"
+                                    data-th-text="${p.name + ' (' + p.availableQuantity + ' available, ' + p.unitPrice + ' EUR)'}">Brake pads</option>
                         </select>
                         <input name="quantity" type="number" min="1" value="1" required>
                         <button type="submit" class="button tiny secondary">Add part</button>
                     </form>
-                    <form class="inline-form" method="post" th:if="${working and !j.completed}"
-                          th:action="@{/repair-orders/{code}/jobs/{id}/complete(code=${order.code}, id=${j.id})}">
+                    <form class="inline-form" method="post" data-th-if="${working and !j.completed}"
+                          data-th-action="@{/repair-orders/{code}/jobs/{id}/complete(code=${order.code}, id=${j.id})}">
                         <button type="submit" class="button tiny">Mark job done</button>
                     </form>
                     <form class="inline-form" method="post"
-                          th:action="@{/repair-orders/{code}/jobs/{id}/unlock(code=${order.code}, id=${j.id})}">
+                          data-th-action="@{/repair-orders/{code}/jobs/{id}/unlock(code=${order.code}, id=${j.id})}">
                         <button type="submit" class="button tiny secondary">Release job lock</button>
                     </form>
                 </td>
             </tr>
-        </th:block>
         </tbody>
     </table>
-    <p class="hint" th:unless="${order.jobs.isEmpty()}">Only a mechanic of the job's specialty who is assigned to it can
+    <p class="hint" data-th-unless="${order.jobs.isEmpty()}">Only a mechanic of the job's specialty who is assigned to it can
         log hours or mark it done; hours and used parts only while the order is IN_PROGRESS.</p>
 
-    <h3 th:unless="${order.jobs.isEmpty()}">Hours worked</h3>
-    <table th:unless="${order.jobs.isEmpty()}">
+    <h3 data-th-unless="${order.jobs.isEmpty()}">Hours worked</h3>
+    <table data-th-unless="${order.jobs.isEmpty()}">
         <thead><tr><th>Job</th><th>Mechanic</th><th>Date</th><th>Hours</th><th>Labour</th><th>Notes</th></tr></thead>
-        <tbody>
-        <th:block th:each="j : ${order.jobs}">
-            <tr th:each="w : ${j.workLogs}">
-                <td th:text="${j.id}">1</td>
-                <td th:text="${w.mechanic.fullName}">Michael Brown</td>
-                <td th:text="${#temporals.format(w.workDate, 'dd/MM/yyyy')}">01/12/2026</td>
-                <td class="number" th:text="${w.hours}">2.00</td>
-                <td class="number" th:text="${w.labourCost} + ' EUR'">90.00 EUR</td>
-                <td th:text="${w.notes}">Pads replaced</td>
+        <tbody data-th-each="j : ${order.jobs}">
+            <tr data-th-each="w : ${j.workLogs}">
+                <td data-th-text="${j.id}">1</td>
+                <td data-th-text="${w.mechanic.fullName}">Michael Brown</td>
+                <td data-th-text="${#temporals.format(w.workDate, 'dd/MM/yyyy')}">01/12/2026</td>
+                <td class="number" data-th-text="${w.hours}">2.00</td>
+                <td class="number" data-th-text="${w.labourCost} + ' EUR'">90.00 EUR</td>
+                <td data-th-text="${w.notes}">Pads replaced</td>
             </tr>
-        </th:block>
         </tbody>
     </table>
 
     <h2>Spare parts</h2>
-    <p class="empty" th:if="${parts.isEmpty()}">No parts on this order.</p>
-    <table th:unless="${parts.isEmpty()}">
+    <p class="empty" data-th-if="${parts.isEmpty()}">No parts on this order.</p>
+    <table data-th-unless="${parts.isEmpty()}">
         <thead><tr><th>Job</th><th>Part</th><th>Quantity</th><th>Unit price</th><th>Total</th><th>Status</th><th></th></tr></thead>
         <tbody>
-        <tr th:each="p : ${parts}">
-            <td th:text="${p.job.id}">1</td>
-            <td><a th:href="@{/parts(search=${p.part.name})}" th:text="${p.part.code + ' ' + p.part.name}">PRT-0001 Brake pads</a></td>
-            <td class="number" th:text="${p.quantity}">2</td>
-            <td class="number" th:text="${p.unitPrice} + ' EUR'">12.50 EUR</td>
-            <td class="number" th:text="${p.lineTotal} + ' EUR'">25.00 EUR</td>
-            <td><span class="badge" th:text="${p.status}">CONSUMED</span></td>
+        <tr data-th-each="p : ${parts}">
+            <td data-th-text="${p.job.id}">1</td>
+            <td><a data-th-href="@{/parts(search=${p.part.name})}" data-th-text="${p.part.code + ' ' + p.part.name}">PRT-0001 Brake pads</a></td>
+            <td class="number" data-th-text="${p.quantity}">2</td>
+            <td class="number" data-th-text="${p.unitPrice} + ' EUR'">12.50 EUR</td>
+            <td class="number" data-th-text="${p.lineTotal} + ' EUR'">25.00 EUR</td>
+            <td><span class="badge" data-th-text="${p.status}">CONSUMED</span></td>
             <td>
-                <form class="inline-form" method="post" th:if="${working and (p.status.name() == 'RESERVED' or p.status.name() == 'PLANNED')}"
-                      th:action="@{/repair-orders/{code}/jobs/{job}/parts/{id}/consume(code=${order.code}, job=${p.job.id}, id=${p.id})}">
+                <form class="inline-form" method="post" data-th-if="${working and (p.status.name() == 'RESERVED' or p.status.name() == 'PLANNED')}"
+                      data-th-action="@{/repair-orders/{code}/jobs/{job}/parts/{id}/consume(code=${order.code}, job=${p.job.id}, id=${p.id})}">
                     <button type="submit" class="button tiny">Used</button>
                 </form>
             </td>
@@ -213,34 +209,34 @@
         reserves them; "Used" takes them out of stock. Parts added while the order is IN_PROGRESS are used at once.</p>
 
     <h2>Quotes</h2>
-    <form class="actions-row" method="post" th:action="@{/repair-orders/{code}/quotes(code=${order.code})}"
-          th:if="${status == 'OPEN' or status == 'QUOTED'}">
+    <form class="actions-row" method="post" data-th-action="@{/repair-orders/{code}/quotes(code=${order.code})}"
+          data-th-if="${status == 'OPEN' or status == 'QUOTED'}">
         <input name="notes" maxlength="500" placeholder="Notes for the customer (optional)">
         <button type="submit" class="button small">Create quote from the jobs and parts</button>
     </form>
-    <p class="empty" th:if="${quotes.isEmpty()}">No quotes yet.</p>
-    <table th:unless="${quotes.isEmpty()}">
+    <p class="empty" data-th-if="${quotes.isEmpty()}">No quotes yet.</p>
+    <table data-th-unless="${quotes.isEmpty()}">
         <thead><tr><th>Quote</th><th>Labour</th><th>Parts</th><th>Total</th><th>Created</th><th>Status</th><th>Notes</th><th></th></tr></thead>
         <tbody>
-        <tr th:each="q : ${quotes}">
-            <td th:text="${q.code}">QUO-0001</td>
-            <td class="number" th:text="${q.labourAmount} + ' EUR'">67.50 EUR</td>
-            <td class="number" th:text="${q.partsAmount} + ' EUR'">25.00 EUR</td>
-            <td class="number" th:text="${q.totalAmount} + ' EUR'">92.50 EUR</td>
-            <td th:text="${#temporals.format(q.createdAt, 'dd/MM/yyyy HH:mm')}">01/12/2026 09:30</td>
-            <td><span class="badge" th:text="${q.status}">APPROVED</span></td>
-            <td th:text="${q.notes}">Valid for 15 days</td>
+        <tr data-th-each="q : ${quotes}">
+            <td data-th-text="${q.code}">QUO-0001</td>
+            <td class="number" data-th-text="${q.labourAmount} + ' EUR'">67.50 EUR</td>
+            <td class="number" data-th-text="${q.partsAmount} + ' EUR'">25.00 EUR</td>
+            <td class="number" data-th-text="${q.totalAmount} + ' EUR'">92.50 EUR</td>
+            <td data-th-text="${#temporals.format(q.createdAt, 'dd/MM/yyyy HH:mm')}">01/12/2026 09:30</td>
+            <td><span class="badge" data-th-text="${q.status}">APPROVED</span></td>
+            <td data-th-text="${q.notes}">Valid for 15 days</td>
             <td>
-                <form class="inline-form" method="post" th:if="${q.status.name() == 'DRAFT'}"
-                      th:action="@{/repair-orders/{code}/quotes/{quote}/send(code=${order.code}, quote=${q.code})}">
+                <form class="inline-form" method="post" data-th-if="${q.status.name() == 'DRAFT'}"
+                      data-th-action="@{/repair-orders/{code}/quotes/{quote}/send(code=${order.code}, quote=${q.code})}">
                     <button type="submit" class="button tiny">Send to customer</button>
                 </form>
-                <form class="inline-form" method="post" th:if="${q.status.name() == 'SENT'}"
-                      th:action="@{/repair-orders/{code}/quotes/{quote}/approve(code=${order.code}, quote=${q.code})}">
+                <form class="inline-form" method="post" data-th-if="${q.status.name() == 'SENT'}"
+                      data-th-action="@{/repair-orders/{code}/quotes/{quote}/approve(code=${order.code}, quote=${q.code})}">
                     <button type="submit" class="button tiny">Customer approves</button>
                 </form>
-                <form class="inline-form" method="post" th:if="${q.status.isPending()}"
-                      th:action="@{/repair-orders/{code}/quotes/{quote}/reject(code=${order.code}, quote=${q.code})}">
+                <form class="inline-form" method="post" data-th-if="${q.status.isPending()}"
+                      data-th-action="@{/repair-orders/{code}/quotes/{quote}/reject(code=${order.code}, quote=${q.code})}">
                     <input name="reason" maxlength="300" placeholder="Reason">
                     <button type="submit" class="button tiny danger">Reject</button>
                 </form>
@@ -250,51 +246,51 @@
     </table>
 
     <h2>Invoice</h2>
-    <p class="empty" th:unless="${invoice}">Not invoiced yet.</p>
-    <form class="actions-row" method="post" th:action="@{/repair-orders/{code}/invoice(code=${order.code})}"
-          th:if="${invoice == null and status == 'COMPLETED'}">
+    <p class="empty" data-th-unless="${invoice}">Not invoiced yet.</p>
+    <form class="actions-row" method="post" data-th-action="@{/repair-orders/{code}/invoice(code=${order.code})}"
+          data-th-if="${invoice == null and status == 'COMPLETED'}">
         <button type="submit" class="button small">Issue invoice</button>
         <label class="check"><input type="checkbox" name="acceptOverQuote" value="true">
             The customer accepted a total above the approved quote</label>
         <span class="hint">Finance or admin.</span>
     </form>
-    <th:block th:if="${invoice}">
+    <div data-th-if="${invoice}" data-th-remove="tag">
         <section class="details">
-            <div><span class="label">Invoice</span><span th:text="${invoice.code}">INV-0001</span></div>
-            <div><span class="label">Total</span><span th:text="${invoice.totalAmount} + ' EUR'">115.00 EUR</span></div>
-            <div><span class="label">Paid</span><span th:text="${invoice.paidAmount} + ' EUR'">100.00 EUR</span></div>
-            <div><span class="label">Still owed</span><span th:text="${invoice.outstandingAmount} + ' EUR'">15.00 EUR</span></div>
-            <div><span class="label">Status</span><span class="badge" th:text="${invoice.status}">PARTIALLY_PAID</span></div>
-            <div th:if="${invoice.overQuoteAccepted}"><span class="label">Above the quote</span>
-                <span th:text="'+' + ${invoice.differenceFromQuote} + ' EUR, accepted by the customer'">+22.50 EUR</span></div>
+            <div><span class="label">Invoice</span><span data-th-text="${invoice.code}">INV-0001</span></div>
+            <div><span class="label">Total</span><span data-th-text="${invoice.totalAmount} + ' EUR'">115.00 EUR</span></div>
+            <div><span class="label">Paid</span><span data-th-text="${invoice.paidAmount} + ' EUR'">100.00 EUR</span></div>
+            <div><span class="label">Still owed</span><span data-th-text="${invoice.outstandingAmount} + ' EUR'">15.00 EUR</span></div>
+            <div><span class="label">Status</span><span class="badge" data-th-text="${invoice.status}">PARTIALLY_PAID</span></div>
+            <div data-th-if="${invoice.overQuoteAccepted}"><span class="label">Above the quote</span>
+                <span data-th-text="'+' + ${invoice.differenceFromQuote} + ' EUR, accepted by the customer'">+22.50 EUR</span></div>
         </section>
-        <form class="actions-row" method="post" th:action="@{/repair-orders/{code}/payments(code=${order.code})}"
-              th:unless="${invoice.paid}">
-            <input type="hidden" name="invoiceCode" th:value="${invoice.code}">
+        <form class="actions-row" method="post" data-th-action="@{/repair-orders/{code}/payments(code=${order.code})}"
+              data-th-unless="${invoice.paid}">
+            <input type="hidden" name="invoiceCode" data-th-value="${invoice.code}">
             <span>Record a payment</span>
-            <input name="amount" type="number" min="0.01" step="0.01" required th:value="${invoice.outstandingAmount}">
+            <input name="amount" type="number" min="0.01" step="0.01" required data-th-value="${invoice.outstandingAmount}">
             <select name="method" required>
-                <option th:each="m : ${paymentMethods}" th:value="${m}" th:text="${m}">CARD</option>
+                <option data-th-each="m : ${paymentMethods}" data-th-value="${m}" data-th-text="${m}">CARD</option>
             </select>
             <input name="reference" maxlength="60" placeholder="Reference (optional)">
             <button type="submit" class="button small">Record payment</button>
             <span class="hint">Finance or admin. More than what is owed is refused.</span>
         </form>
-        <table th:unless="${invoice.payments.isEmpty()}">
+        <table data-th-unless="${invoice.payments.isEmpty()}">
             <thead><tr><th>Payment</th><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Received by</th></tr></thead>
             <tbody>
-            <tr th:each="pay : ${invoice.payments}">
-                <td th:text="${pay.code}">PAY-0001</td>
-                <td th:text="${#temporals.format(pay.paidAt, 'dd/MM/yyyy HH:mm')}">01/12/2026 18:00</td>
-                <td class="number" th:text="${pay.amount} + ' EUR'">100.00 EUR</td>
-                <td th:text="${pay.method}">CARD</td>
-                <td th:text="${pay.reference}">TPV-55821</td>
-                <td th:text="${pay.receivedBy}">finance1</td>
+            <tr data-th-each="pay : ${invoice.payments}">
+                <td data-th-text="${pay.code}">PAY-0001</td>
+                <td data-th-text="${#temporals.format(pay.paidAt, 'dd/MM/yyyy HH:mm')}">01/12/2026 18:00</td>
+                <td class="number" data-th-text="${pay.amount} + ' EUR'">100.00 EUR</td>
+                <td data-th-text="${pay.method}">CARD</td>
+                <td data-th-text="${pay.reference}">TPV-55821</td>
+                <td data-th-text="${pay.receivedBy}">finance1</td>
             </tr>
             </tbody>
         </table>
-    </th:block>
+    </div>
 </main>
-<footer th:replace="~{fragments :: footer}"></footer>
+<footer data-th-replace="~{fragments :: footer}"></footer>
 </body>
 </html>

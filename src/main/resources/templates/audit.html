@@ -1,40 +1,40 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head('Audit log')}"></head>
+<html lang="en">
+<head data-th-replace="~{fragments :: head('Audit log')}"></head>
 <body>
-<nav th:replace="~{fragments :: nav('audit')}"></nav>
+<nav data-th-replace="~{fragments :: nav('audit')}"></nav>
 <main>
-    <div th:replace="~{fragments :: messages}"></div>
-    <h1>Audit log <span class="code" th:text="${log.totalMatches()} + ' changes'">42 changes</span></h1>
+    <div data-th-replace="~{fragments :: messages}"></div>
+    <h1>Audit log <span class="code" data-th-text="${log.totalMatches()} + ' changes'">42 changes</span></h1>
 
-    <form class="filters" method="get" th:action="@{/audit}">
-        <label class="field">Repair order <input name="order" th:value="${order}" placeholder="RO-1001"></label>
-        <label class="field">User <input name="user" th:value="${user}" placeholder="reception1"></label>
-        <label class="field">From <input type="date" name="from" th:value="${from}"></label>
-        <label class="field">To <input type="date" name="to" th:value="${to}"></label>
-        <label class="field">Record type <input name="entityType" th:value="${entityType}" placeholder="Quote"></label>
+    <form class="filters" method="get" data-th-action="@{/audit}">
+        <label class="field">Repair order <input name="order" data-th-value="${order}" placeholder="RO-1001"></label>
+        <label class="field">User <input name="user" data-th-value="${user}" placeholder="reception1"></label>
+        <label class="field">From <input type="date" name="from" data-th-value="${from}"></label>
+        <label class="field">To <input type="date" name="to" data-th-value="${to}"></label>
+        <label class="field">Record type <input name="entityType" data-th-value="${entityType}" placeholder="Quote"></label>
         <button type="submit" class="button">Filter</button>
-        <a class="button secondary" th:href="@{/audit}">Clear</a>
+        <a class="button secondary" data-th-href="@{/audit}">Clear</a>
     </form>
     <p class="hint">Newest first, at most 100 rows. The order filter also finds its jobs, quotes, invoice, payments
         and locks. Read-only: nobody can change the log.</p>
 
-    <p class="empty" th:if="${log.entries().isEmpty()}">No changes match these filters.</p>
-    <table th:unless="${log.entries().isEmpty()}">
+    <p class="empty" data-th-if="${log.entries().isEmpty()}">No changes match these filters.</p>
+    <table data-th-unless="${log.entries().isEmpty()}">
         <thead><tr><th>When</th><th>User</th><th>Record</th><th>Action</th><th>Field</th><th>Before</th><th>After</th></tr></thead>
         <tbody>
-        <tr th:each="e : ${log.entries()}">
-            <td th:text="${#temporals.format(e.performedAt(), 'dd/MM/yyyy HH:mm:ss')}">01/12/2026 09:00:00</td>
-            <td><a th:href="@{/audit(user=${e.performedBy()})}" th:text="${e.performedBy()}">reception1</a></td>
-            <td th:text="${e.entityType() + ' ' + e.entityId()}">RepairOrder RO-1001</td>
-            <td><span class="badge" th:text="${e.action()}">CREATED</span></td>
-            <td th:text="${e.fieldName()}">status</td>
-            <td th:text="${e.oldValue()}">OPEN</td>
-            <td th:text="${e.newValue()}">QUOTED</td>
+        <tr data-th-each="e : ${log.entries()}">
+            <td data-th-text="${#temporals.format(e.performedAt(), 'dd/MM/yyyy HH:mm:ss')}">01/12/2026 09:00:00</td>
+            <td><a data-th-href="@{/audit(user=${e.performedBy()})}" data-th-text="${e.performedBy()}">reception1</a></td>
+            <td data-th-text="${e.entityType() + ' ' + e.entityId()}">RepairOrder RO-1001</td>
+            <td><span class="badge" data-th-text="${e.action()}">CREATED</span></td>
+            <td data-th-text="${e.fieldName()}">status</td>
+            <td data-th-text="${e.oldValue()}">OPEN</td>
+            <td data-th-text="${e.newValue()}">QUOTED</td>
         </tr>
         </tbody>
     </table>
 </main>
-<footer th:replace="~{fragments :: footer}"></footer>
+<footer data-th-replace="~{fragments :: footer}"></footer>
 </body>
 </html>

@@ -1,26 +1,26 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head('Sign in')}"></head>
+<html lang="en">
+<head data-th-replace="~{fragments :: head('Sign in')}"></head>
 <body>
-<nav th:replace="~{fragments :: nav('login')}"></nav>
+<nav data-th-replace="~{fragments :: nav('login')}"></nav>
 <main>
-    <div th:replace="~{fragments :: messages}"></div>
+    <div data-th-replace="~{fragments :: messages}"></div>
     <section class="login-card">
-        <img class="logo-big" th:src="@{/images/logo.svg}" src="../static/images/logo.svg" alt="Car Repair Workshop logo">
+        <img class="logo-big" data-th-src="@{/images/logo.svg}" src="../static/images/logo.svg" alt="Car Repair Workshop logo">
         <h1>Sign in</h1>
         <p class="subtitle">Choose who you are. Each user has one role, and the pages only let you do what
             that role may do (the same rules as the <code>X-User-Id</code> header of the REST API).</p>
 
-        <p class="empty" th:if="${users.isEmpty()}">There are no users. Start the application with the demo data
+        <p class="empty" data-th-if="${users.isEmpty()}">There are no users. Start the application with the demo data
             (<code>workshop.seed-users=true</code>).</p>
-        <form method="post" th:action="@{/login}" class="user-grid">
-            <button type="submit" name="username" th:each="u : ${users}" th:value="${u.username}" value="reception1">
-                <span class="name" th:text="${u.fullName}">Rita Reception</span>
-                <span class="meta" th:text="${u.username + ' · ' + u.role}">reception1 · RECEPTIONIST</span>
+        <form method="post" data-th-action="@{/login}" class="user-grid">
+            <button type="submit" name="username" data-th-each="u : ${users}" data-th-value="${u.username}" value="reception1">
+                <span class="name" data-th-text="${u.fullName}">Rita Reception</span>
+                <span class="meta" data-th-text="${u.username + ' · ' + u.role}">reception1 · RECEPTIONIST</span>
             </button>
         </form>
     </section>
 </main>
-<footer th:replace="~{fragments :: footer}"></footer>
+<footer data-th-replace="~{fragments :: footer}"></footer>
 </body>
 </html>

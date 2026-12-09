@@ -1,42 +1,42 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head('Appointments')}"></head>
+<html lang="en">
+<head data-th-replace="~{fragments :: head('Appointments')}"></head>
 <body>
-<nav th:replace="~{fragments :: nav('appointments')}"></nav>
+<nav data-th-replace="~{fragments :: nav('appointments')}"></nav>
 <main>
-    <div th:replace="~{fragments :: messages}"></div>
-    <h1>Appointments <span class="code" th:text="${#temporals.format(date, 'EEEE dd/MM/yyyy')}">Tuesday 01/12/2026</span></h1>
+    <div data-th-replace="~{fragments :: messages}"></div>
+    <h1>Appointments <span class="code" data-th-text="${#temporals.format(date, 'EEEE dd/MM/yyyy')}">Tuesday 01/12/2026</span></h1>
 
-    <details class="form-panel" th:open="${error != null}">
+    <details class="form-panel" data-th-open="${error != null}">
         <summary>Book an appointment</summary>
-        <form method="post" th:action="@{/appointments}">
+        <form method="post" data-th-action="@{/appointments}">
             <div class="form-grid">
                 <label class="wide">Vehicle (and its owner)
                     <select name="vehicleCode" required>
                         <option value="">Choose a vehicle…</option>
-                        <optgroup th:each="c : ${customers}" th:label="${c.fullName + ' (' + c.code + ')'}"
-                                  th:unless="${c.vehicles.isEmpty()}">
-                            <option th:each="v : ${c.vehicles}" th:value="${v.code}"
-                                    th:text="${v.licensePlate + ' – ' + v.brand + ' ' + v.model}">1234ABC – Seat Leon</option>
+                        <optgroup data-th-each="c : ${customers}" data-th-label="${c.fullName + ' (' + c.code + ')'}"
+                                  data-th-unless="${c.vehicles.isEmpty()}">
+                            <option data-th-each="v : ${c.vehicles}" data-th-value="${v.code}"
+                                    data-th-text="${v.licensePlate + ' – ' + v.brand + ' ' + v.model}">1234ABC – Seat Leon</option>
                         </optgroup>
                     </select>
                 </label>
                 <label>Mechanic
                     <select name="mechanicCode" required>
-                        <option th:each="m : ${mechanics}" th:value="${m.code}"
-                                th:text="${m.fullName + ' (' + m.specialty + ')'}">Michael Brown (ENGINE)</option>
+                        <option data-th-each="m : ${mechanics}" data-th-value="${m.code}"
+                                data-th-text="${m.fullName + ' (' + m.specialty + ')'}">Michael Brown (ENGINE)</option>
                     </select>
                 </label>
                 <label>Start
                     <input type="datetime-local" name="startTime" required step="900"
-                           th:value="${defaultStart}">
+                           data-th-value="${defaultStart}">
                 </label>
                 <label>Duration (minutes)
                     <input type="number" name="durationMinutes" value="60" min="15" max="480" step="15" required>
                 </label>
                 <label>Type
                     <select name="type" required>
-                        <option th:each="t : ${types}" th:value="${t}" th:text="${t}">REPAIR</option>
+                        <option data-th-each="t : ${types}" data-th-value="${t}" data-th-text="${t}">REPAIR</option>
                     </select>
                 </label>
                 <label class="wide">Notes <input name="notes" maxlength="500" placeholder="What the customer told us"></label>
@@ -48,61 +48,61 @@
         </form>
     </details>
 
-    <form class="filters" method="get" th:action="@{/appointments}">
-        <a class="button secondary" th:href="@{/appointments(date=${previousDay}, mechanic=${mechanic})}">&larr; Previous day</a>
-        <input type="date" name="date" th:value="${date}">
+    <form class="filters" method="get" data-th-action="@{/appointments}">
+        <a class="button secondary" data-th-href="@{/appointments(date=${previousDay}, mechanic=${mechanic})}">&larr; Previous day</a>
+        <input type="date" name="date" data-th-value="${date}">
         <select name="mechanic">
             <option value="">All mechanics</option>
-            <option th:each="m : ${mechanics}" th:value="${m.code}" th:text="${m.fullName + ' (' + m.specialty + ')'}"
-                    th:selected="${m.code == mechanic}">Michael Brown (ENGINE)</option>
+            <option data-th-each="m : ${mechanics}" data-th-value="${m.code}" data-th-text="${m.fullName + ' (' + m.specialty + ')'}"
+                    data-th-selected="${m.code == mechanic}">Michael Brown (ENGINE)</option>
         </select>
         <button type="submit" class="button">Show</button>
-        <a class="button secondary" th:href="@{/appointments}">Today</a>
-        <a class="button secondary" th:href="@{/appointments(date=${nextDay}, mechanic=${mechanic})}">Next day &rarr;</a>
+        <a class="button secondary" data-th-href="@{/appointments}">Today</a>
+        <a class="button secondary" data-th-href="@{/appointments(date=${nextDay}, mechanic=${mechanic})}">Next day &rarr;</a>
     </form>
 
-    <p class="empty" th:if="${appointments.isEmpty()}">No appointments on this day.</p>
-    <table th:unless="${appointments.isEmpty()}">
+    <p class="empty" data-th-if="${appointments.isEmpty()}">No appointments on this day.</p>
+    <table data-th-unless="${appointments.isEmpty()}">
         <thead>
         <tr><th>Code</th><th>Time</th><th>Customer</th><th>Vehicle</th><th>Mechanic</th><th>Type</th><th>Status</th><th>Notes</th><th>Actions</th></tr>
         </thead>
         <tbody>
-        <tr th:each="a : ${appointments}" th:with="back=${'/appointments?date=' + date}">
-            <td th:text="${a.code}">APT-1001</td>
-            <td th:text="${#temporals.format(a.startTime, 'HH:mm') + ' – ' + #temporals.format(a.endTime, 'HH:mm')}">10:00 – 11:00</td>
-            <td><a th:href="@{/customers/{code}(code=${a.customer.code})}" th:text="${a.customer.fullName}">John Smith</a></td>
-            <td th:text="${a.vehicle.licensePlate}">1234ABC</td>
-            <td th:text="${a.mechanic.fullName}">Michael Brown</td>
-            <td th:text="${a.type}">INSPECTION</td>
-            <td><span class="badge" th:text="${a.status}">CONFIRMED</span></td>
-            <td th:text="${a.notes}">Brakes squeal</td>
+        <tr data-th-each="a : ${appointments}" data-th-with="back=${'/appointments?date=' + date}">
+            <td data-th-text="${a.code}">APT-1001</td>
+            <td data-th-text="${#temporals.format(a.startTime, 'HH:mm') + ' – ' + #temporals.format(a.endTime, 'HH:mm')}">10:00 – 11:00</td>
+            <td><a data-th-href="@{/customers/{code}(code=${a.customer.code})}" data-th-text="${a.customer.fullName}">John Smith</a></td>
+            <td data-th-text="${a.vehicle.licensePlate}">1234ABC</td>
+            <td data-th-text="${a.mechanic.fullName}">Michael Brown</td>
+            <td data-th-text="${a.type}">INSPECTION</td>
+            <td><span class="badge" data-th-text="${a.status}">CONFIRMED</span></td>
+            <td data-th-text="${a.notes}">Brakes squeal</td>
             <td>
-                <form class="inline-form" method="post" th:if="${a.status.name() == 'PENDING'}"
-                      th:action="@{/appointments/{code}/confirm(code=${a.code})}">
-                    <input type="hidden" name="back" th:value="${back}">
+                <form class="inline-form" method="post" data-th-if="${a.status.name() == 'PENDING'}"
+                      data-th-action="@{/appointments/{code}/confirm(code=${a.code})}">
+                    <input type="hidden" name="back" data-th-value="${back}">
                     <button type="submit" class="button tiny">Confirm</button>
                 </form>
-                <form class="inline-form" method="post" th:if="${a.status.name() == 'CONFIRMED'}"
-                      th:action="@{/appointments/{code}/complete(code=${a.code})}">
-                    <input type="hidden" name="back" th:value="${back}">
+                <form class="inline-form" method="post" data-th-if="${a.status.name() == 'CONFIRMED'}"
+                      data-th-action="@{/appointments/{code}/complete(code=${a.code})}">
+                    <input type="hidden" name="back" data-th-value="${back}">
                     <button type="submit" class="button tiny">Completed</button>
                 </form>
-                <form class="inline-form" method="post" th:if="${a.status.blocksTimeSlot()}"
-                      th:action="@{/appointments/{code}/missed(code=${a.code})}">
-                    <input type="hidden" name="back" th:value="${back}">
+                <form class="inline-form" method="post" data-th-if="${a.status.blocksTimeSlot()}"
+                      data-th-action="@{/appointments/{code}/missed(code=${a.code})}">
+                    <input type="hidden" name="back" data-th-value="${back}">
                     <button type="submit" class="button tiny secondary">No-show</button>
                 </form>
-                <form class="inline-form" method="post" th:if="${a.status.blocksTimeSlot()}"
-                      th:action="@{/appointments/{code}/cancel(code=${a.code})}">
-                    <input type="hidden" name="back" th:value="${back}">
+                <form class="inline-form" method="post" data-th-if="${a.status.blocksTimeSlot()}"
+                      data-th-action="@{/appointments/{code}/cancel(code=${a.code})}">
+                    <input type="hidden" name="back" data-th-value="${back}">
                     <button type="submit" class="button tiny danger">Cancel</button>
                 </form>
-                <form class="inline-form" method="post" th:if="${a.status.blocksTimeSlot()}"
-                      th:action="@{/repair-orders}">
-                    <input type="hidden" name="vehicleCode" th:value="${a.vehicle.code}">
-                    <input type="hidden" name="appointmentCode" th:value="${a.code}">
-                    <input type="hidden" name="problemDescription" th:value="${a.notes} ?: ${a.type}">
-                    <input type="hidden" name="back" th:value="${back}">
+                <form class="inline-form" method="post" data-th-if="${a.status.blocksTimeSlot()}"
+                      data-th-action="@{/repair-orders}">
+                    <input type="hidden" name="vehicleCode" data-th-value="${a.vehicle.code}">
+                    <input type="hidden" name="appointmentCode" data-th-value="${a.code}">
+                    <input type="hidden" name="problemDescription" data-th-value="${a.notes} ?: ${a.type}">
+                    <input type="hidden" name="back" data-th-value="${back}">
                     <button type="submit" class="button tiny secondary">Open repair order</button>
                 </form>
             </td>
@@ -110,6 +110,6 @@
         </tbody>
     </table>
 </main>
-<footer th:replace="~{fragments :: footer}"></footer>
+<footer data-th-replace="~{fragments :: footer}"></footer>
 </body>
 </html>

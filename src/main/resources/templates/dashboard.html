@@ -1,126 +1,126 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="refresh" content="60">
     <title>Workshop dashboard</title>
-    <link rel="icon" type="image/svg+xml" th:href="@{/images/logo.svg}" href="../static/images/logo.svg">
-    <link rel="stylesheet" th:href="@{/css/dashboard.css}" href="../static/css/dashboard.css">
+    <link rel="icon" type="image/svg+xml" data-th-href="@{/images/logo.svg}" href="../static/images/logo.svg">
+    <link rel="stylesheet" data-th-href="@{/css/dashboard.css}" href="../static/css/dashboard.css">
 </head>
 <body>
-<nav th:replace="~{fragments :: nav('dashboard')}"></nav>
+<nav data-th-replace="~{fragments :: nav('dashboard')}"></nav>
 <header>
     <h1>Dashboard</h1>
-    <p class="subtitle">Dashboard for <span th:text="${#temporals.format(view.date(), 'dd/MM/yyyy')}">01/12/2026</span>
+    <p class="subtitle">Dashboard for <span data-th-text="${#temporals.format(view.date(), 'dd/MM/yyyy')}">01/12/2026</span>
         &middot; refreshes every minute</p>
 </header>
 
 <main>
-    <div th:replace="~{fragments :: messages}"></div>
-    <p class="hint" th:if="${currentUser == null}">You are not signed in: you can read every page except mechanic pay
-        and the audit log. <a th:href="@{/login}">Sign in</a> to book appointments, open orders, invoice and more.</p>
+    <div data-th-replace="~{fragments :: messages}"></div>
+    <p class="hint" data-th-if="${currentUser == null}">You are not signed in: you can read every page except mechanic pay
+        and the audit log. <a data-th-href="@{/login}">Sign in</a> to book appointments, open orders, invoice and more.</p>
     <section class="tiles">
-        <a class="tile" th:href="@{/customers}">
+        <a class="tile" data-th-href="@{/customers}">
             <span class="label">Registered customers</span>
-            <span class="value" th:text="${view.registeredCustomers()}">0</span>
+            <span class="value" data-th-text="${view.registeredCustomers()}">0</span>
         </a>
-        <a class="tile" th:href="@{/appointments}">
+        <a class="tile" data-th-href="@{/appointments}">
             <span class="label">Today's appointments</span>
-            <span class="value" th:text="${view.todaysAppointments().size()}">0</span>
+            <span class="value" data-th-text="${view.todaysAppointments().size()}">0</span>
         </a>
-        <a class="tile" th:href="@{/repair-orders}">
+        <a class="tile" data-th-href="@{/repair-orders}">
             <span class="label">Active repair orders</span>
-            <span class="value" th:text="${view.activeOrders().size()}">0</span>
+            <span class="value" data-th-text="${view.activeOrders().size()}">0</span>
         </a>
-        <a class="tile" th:href="@{/parts(lowStock=true)}" th:classappend="${view.lowStockParts().isEmpty()} ? '' : 'alert'">
+        <a class="tile" data-th-href="@{/parts(lowStock=true)}" data-th-classappend="${view.lowStockParts().isEmpty()} ? '' : 'alert'">
             <span class="label">Parts low on stock</span>
-            <span class="value" th:text="${view.lowStockParts().size()}">0</span>
+            <span class="value" data-th-text="${view.lowStockParts().size()}">0</span>
         </a>
-        <a class="tile" th:href="@{/invoices(outstanding=true)}" th:classappend="${view.outstandingInvoices().isEmpty()} ? '' : 'alert'">
+        <a class="tile" data-th-href="@{/invoices(outstanding=true)}" data-th-classappend="${view.outstandingInvoices().isEmpty()} ? '' : 'alert'">
             <span class="label">Outstanding payments</span>
-            <span class="value" th:text="${view.outstandingTotal()} + ' EUR'">0.00 EUR</span>
+            <span class="value" data-th-text="${view.outstandingTotal()} + ' EUR'">0.00 EUR</span>
         </a>
     </section>
 
     <section>
-        <h2><a th:href="@{/appointments}">Today's appointments</a></h2>
-        <p class="empty" th:if="${view.todaysAppointments().isEmpty()}">No appointments today.</p>
-        <table th:unless="${view.todaysAppointments().isEmpty()}">
+        <h2><a data-th-href="@{/appointments}">Today's appointments</a></h2>
+        <p class="empty" data-th-if="${view.todaysAppointments().isEmpty()}">No appointments today.</p>
+        <table data-th-unless="${view.todaysAppointments().isEmpty()}">
             <thead>
             <tr><th>Time</th><th>Customer</th><th>Vehicle</th><th>Mechanic</th><th>Type</th><th>Status</th></tr>
             </thead>
             <tbody>
-            <tr th:each="row : ${view.todaysAppointments()}">
-                <td th:text="${row.time()}">09:00</td>
-                <td th:text="${row.customer()}">John Smith</td>
-                <td th:text="${row.plate()}">1234ABC</td>
-                <td th:text="${row.mechanic()}">Michael Brown</td>
-                <td th:text="${row.type()}">REPAIR</td>
-                <td><span class="badge" th:text="${row.status()}">CONFIRMED</span></td>
+            <tr data-th-each="row : ${view.todaysAppointments()}">
+                <td data-th-text="${row.time()}">09:00</td>
+                <td data-th-text="${row.customer()}">John Smith</td>
+                <td data-th-text="${row.plate()}">1234ABC</td>
+                <td data-th-text="${row.mechanic()}">Michael Brown</td>
+                <td data-th-text="${row.type()}">REPAIR</td>
+                <td><span class="badge" data-th-text="${row.status()}">CONFIRMED</span></td>
             </tr>
             </tbody>
         </table>
     </section>
 
     <section>
-        <h2><a th:href="@{/repair-orders}">Active repair orders</a></h2>
-        <p class="empty" th:if="${view.activeOrders().isEmpty()}">No active repair orders.</p>
-        <table th:unless="${view.activeOrders().isEmpty()}">
+        <h2><a data-th-href="@{/repair-orders}">Active repair orders</a></h2>
+        <p class="empty" data-th-if="${view.activeOrders().isEmpty()}">No active repair orders.</p>
+        <table data-th-unless="${view.activeOrders().isEmpty()}">
             <thead>
             <tr><th>Order</th><th>Vehicle</th><th>Customer</th><th>Status</th><th>Opened</th></tr>
             </thead>
             <tbody>
-            <tr th:each="row : ${view.activeOrders()}">
-                <td><a th:href="@{/repair-orders/{code}(code=${row.code()})}" th:text="${row.code()}">RO-1001</a></td>
-                <td th:text="${row.plate()}">1234ABC</td>
-                <td th:text="${row.customer()}">John Smith</td>
-                <td><span class="badge" th:text="${row.status()}">IN_PROGRESS</span></td>
-                <td th:text="${row.openedAt()}">01/12/2026 09:00</td>
+            <tr data-th-each="row : ${view.activeOrders()}">
+                <td><a data-th-href="@{/repair-orders/{code}(code=${row.code()})}" data-th-text="${row.code()}">RO-1001</a></td>
+                <td data-th-text="${row.plate()}">1234ABC</td>
+                <td data-th-text="${row.customer()}">John Smith</td>
+                <td><span class="badge" data-th-text="${row.status()}">IN_PROGRESS</span></td>
+                <td data-th-text="${row.openedAt()}">01/12/2026 09:00</td>
             </tr>
             </tbody>
         </table>
     </section>
 
     <section>
-        <h2><a th:href="@{/parts(lowStock=true)}">Low stock</a></h2>
-        <p class="empty" th:if="${view.lowStockParts().isEmpty()}">All parts are above their reorder level.</p>
-        <table th:unless="${view.lowStockParts().isEmpty()}">
+        <h2><a data-th-href="@{/parts(lowStock=true)}">Low stock</a></h2>
+        <p class="empty" data-th-if="${view.lowStockParts().isEmpty()}">All parts are above their reorder level.</p>
+        <table data-th-unless="${view.lowStockParts().isEmpty()}">
             <thead>
             <tr><th>Part</th><th>Name</th><th>Available</th><th>Reorder level</th></tr>
             </thead>
             <tbody>
-            <tr th:each="row : ${view.lowStockParts()}">
-                <td th:text="${row.code()}">PRT-0001</td>
-                <td th:text="${row.name()}">Brake pads</td>
-                <td class="number" th:text="${row.available()}">1</td>
-                <td class="number" th:text="${row.reorderLevel()}">2</td>
+            <tr data-th-each="row : ${view.lowStockParts()}">
+                <td data-th-text="${row.code()}">PRT-0001</td>
+                <td data-th-text="${row.name()}">Brake pads</td>
+                <td class="number" data-th-text="${row.available()}">1</td>
+                <td class="number" data-th-text="${row.reorderLevel()}">2</td>
             </tr>
             </tbody>
         </table>
     </section>
 
     <section>
-        <h2><a th:href="@{/invoices(outstanding=true)}">Outstanding invoices</a></h2>
-        <p class="empty" th:if="${view.outstandingInvoices().isEmpty()}">Every invoice is paid.</p>
-        <table th:unless="${view.outstandingInvoices().isEmpty()}">
+        <h2><a data-th-href="@{/invoices(outstanding=true)}">Outstanding invoices</a></h2>
+        <p class="empty" data-th-if="${view.outstandingInvoices().isEmpty()}">Every invoice is paid.</p>
+        <table data-th-unless="${view.outstandingInvoices().isEmpty()}">
             <thead>
             <tr><th>Invoice</th><th>Order</th><th>Customer</th><th>Total</th><th>Outstanding</th><th>Status</th></tr>
             </thead>
             <tbody>
-            <tr th:each="row : ${view.outstandingInvoices()}">
-                <td th:text="${row.code()}">INV-0001</td>
-                <td><a th:href="@{/repair-orders/{code}(code=${row.orderCode()})}" th:text="${row.orderCode()}">RO-1001</a></td>
-                <td th:text="${row.customer()}">John Smith</td>
-                <td class="number" th:text="${row.total()} + ' EUR'">300.00 EUR</td>
-                <td class="number" th:text="${row.outstanding()} + ' EUR'">50.00 EUR</td>
-                <td><span class="badge" th:text="${row.status()}">PARTIALLY_PAID</span></td>
+            <tr data-th-each="row : ${view.outstandingInvoices()}">
+                <td data-th-text="${row.code()}">INV-0001</td>
+                <td><a data-th-href="@{/repair-orders/{code}(code=${row.orderCode()})}" data-th-text="${row.orderCode()}">RO-1001</a></td>
+                <td data-th-text="${row.customer()}">John Smith</td>
+                <td class="number" data-th-text="${row.total()} + ' EUR'">300.00 EUR</td>
+                <td class="number" data-th-text="${row.outstanding()} + ' EUR'">50.00 EUR</td>
+                <td><span class="badge" data-th-text="${row.status()}">PARTIALLY_PAID</span></td>
             </tr>
             </tbody>
         </table>
     </section>
 </main>
 
-<footer th:replace="~{fragments :: footer}"></footer>
+<footer data-th-replace="~{fragments :: footer}"></footer>
 </body>
 </html>

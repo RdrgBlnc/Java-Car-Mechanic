@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head('Spare parts')}"></head>
+<html lang="en">
+<head data-th-replace="~{fragments :: head('Spare parts')}"></head>
 <body>
-<nav th:replace="~{fragments :: nav('parts')}"></nav>
+<nav data-th-replace="~{fragments :: nav('parts')}"></nav>
 <main>
-    <div th:replace="~{fragments :: messages}"></div>
-    <h1>Spare parts <span class="code" th:if="${lowStock}">low on stock</span></h1>
+    <div data-th-replace="~{fragments :: messages}"></div>
+    <h1>Spare parts <span class="code" data-th-if="${lowStock}">low on stock</span></h1>
 
     <details class="form-panel">
         <summary>New spare part</summary>
-        <form method="post" th:action="@{/parts}">
+        <form method="post" data-th-action="@{/parts}">
             <div class="form-grid">
                 <label>Part number <input name="partNumber" required maxlength="40" placeholder="BP-100"></label>
                 <label>Name <input name="name" required maxlength="100"></label>
@@ -24,34 +24,34 @@
         </form>
     </details>
 
-    <form class="filters" method="get" th:action="@{/parts}">
-        <input type="search" name="search" th:value="${search}" placeholder="Part name">
+    <form class="filters" method="get" data-th-action="@{/parts}">
+        <input type="search" name="search" data-th-value="${search}" placeholder="Part name">
         <button type="submit" class="button">Search</button>
-        <a class="button secondary" th:href="@{/parts}">All parts</a>
-        <a class="button secondary" th:href="@{/parts(lowStock=true)}">Low on stock only</a>
+        <a class="button secondary" data-th-href="@{/parts}">All parts</a>
+        <a class="button secondary" data-th-href="@{/parts(lowStock=true)}">Low on stock only</a>
     </form>
 
-    <p class="empty" th:if="${parts.isEmpty()}">No parts found.</p>
-    <table th:unless="${parts.isEmpty()}">
+    <p class="empty" data-th-if="${parts.isEmpty()}">No parts found.</p>
+    <table data-th-unless="${parts.isEmpty()}">
         <thead>
         <tr><th>Code</th><th>Part number</th><th>Name</th><th>Unit price</th><th>In stock</th><th>Reserved</th><th>Available</th><th>Reorder at</th><th>Receive stock</th></tr>
         </thead>
         <tbody>
-        <tr th:each="p : ${parts}" th:classappend="${p.lowStock} ? 'row-alert'">
-            <td th:text="${p.code}">PRT-0001</td>
-            <td th:text="${p.partNumber}">BOSCH-0986494</td>
-            <td th:text="${p.name}">Brake pads (front)</td>
-            <td class="number" th:text="${p.unitPrice} + ' EUR'">12.50 EUR</td>
-            <td class="number" th:text="${p.stockQuantity}">10</td>
-            <td class="number" th:text="${p.reservedQuantity}">2</td>
+        <tr data-th-each="p : ${parts}" data-th-classappend="${p.lowStock} ? 'row-alert'">
+            <td data-th-text="${p.code}">PRT-0001</td>
+            <td data-th-text="${p.partNumber}">BOSCH-0986494</td>
+            <td data-th-text="${p.name}">Brake pads (front)</td>
+            <td class="number" data-th-text="${p.unitPrice} + ' EUR'">12.50 EUR</td>
+            <td class="number" data-th-text="${p.stockQuantity}">10</td>
+            <td class="number" data-th-text="${p.reservedQuantity}">2</td>
             <td class="number">
-                <span th:text="${p.availableQuantity}">8</span>
-                <span class="badge alert" th:if="${p.lowStock}">LOW</span>
+                <span data-th-text="${p.availableQuantity}">8</span>
+                <span class="badge alert" data-th-if="${p.lowStock}">LOW</span>
             </td>
-            <td class="number" th:text="${p.reorderLevel}">2</td>
+            <td class="number" data-th-text="${p.reorderLevel}">2</td>
             <td>
-                <form class="inline-form" method="post" th:action="@{/parts/{code}/stock(code=${p.code})}">
-                    <input type="hidden" name="back" th:value="${lowStock} ? '/parts?lowStock=true' : '/parts'">
+                <form class="inline-form" method="post" data-th-action="@{/parts/{code}/stock(code=${p.code})}">
+                    <input type="hidden" name="back" data-th-value="${lowStock} ? '/parts?lowStock=true' : '/parts'">
                     <input name="quantity" type="number" min="1" value="5" required>
                     <button type="submit" class="button tiny secondary">Add</button>
                 </form>
@@ -60,6 +60,6 @@
         </tbody>
     </table>
 </main>
-<footer th:replace="~{fragments :: footer}"></footer>
+<footer data-th-replace="~{fragments :: footer}"></footer>
 </body>
 </html>

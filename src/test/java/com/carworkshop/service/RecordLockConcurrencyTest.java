@@ -43,12 +43,13 @@ class RecordLockConcurrencyTest {
 
     @Test
     void usersLockingTheSameRecordAtTheSameMoment_onlyOneGetsTheLock() throws Exception {
-        // Arrange: every thread waits at the start line until all of them are ready
-        ExecutorService pool = Executors.newFixedThreadPool(USERS);
-        CountDownLatch ready = new CountDownLatch(USERS);
-        CountDownLatch start = new CountDownLatch(1);
         List<Future<String>> results = new ArrayList<>();
-        try {
+        List<String> winners = new ArrayList<>();
+        // try-with-resources: close() waits until every thread has finished
+        try (ExecutorService pool = Executors.newFixedThreadPool(USERS)) {
+            // Arrange: every thread waits at the start line until all of them are ready
+            CountDownLatch ready = new CountDownLatch(USERS);
+            CountDownLatch start = new CountDownLatch(1);
             for (int i = 1; i <= USERS; i++) {
                 String username = "user" + i;
                 results.add(pool.submit(() -> {
@@ -62,24 +63,22 @@ class RecordLockConcurrencyTest {
                     }
                 }));
             }
-            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            boolean allReady = ready.await(10, TimeUnit.SECONDS);
 
-            // Act: all users try to lock at once
+            // Act: all users try to lock at once (always released, so no thread is left waiting)
             start.countDown();
+            assertThat(allReady).isTrue();
 
             // Assert: any other exception (a 500 for the user) makes get() throw and the test fail
-            List<String> winners = new ArrayList<>();
             for (Future<String> result : results) {
                 String winner = result.get(30, TimeUnit.SECONDS);
                 if (winner != null) {
                     winners.add(winner);
                 }
             }
-            assertThat(winners).hasSize(1);
-            RecordLock lock = lockRepository.findByRecordTypeAndRecordId(TYPE, ID).orElseThrow();
-            assertThat(lock.getLockedBy()).isEqualTo(winners.get(0));
-        } finally {
-            pool.shutdownNow();
         }
+        assertThat(winners).hasSize(1);
+        RecordLock lock = lockRepository.findByRecordTypeAndRecordId(TYPE, ID).orElseThrow();
+        assertThat(lock.getLockedBy()).isEqualTo(winners.getFirst());
     }
 }

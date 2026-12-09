@@ -1,23 +1,23 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head('Repair orders')}"></head>
+<html lang="en">
+<head data-th-replace="~{fragments :: head('Repair orders')}"></head>
 <body>
-<nav th:replace="~{fragments :: nav('orders')}"></nav>
+<nav data-th-replace="~{fragments :: nav('orders')}"></nav>
 <main>
-    <div th:replace="~{fragments :: messages}"></div>
-    <h1>Repair orders <span class="code" th:text="${status} ?: 'active'">active</span></h1>
+    <div data-th-replace="~{fragments :: messages}"></div>
+    <h1>Repair orders <span class="code" data-th-text="${status} ?: 'active'">active</span></h1>
 
     <details class="form-panel">
         <summary>Open a repair order</summary>
-        <form method="post" th:action="@{/repair-orders}">
+        <form method="post" data-th-action="@{/repair-orders}">
             <div class="form-grid">
                 <label>Vehicle
                     <select name="vehicleCode" required>
                         <option value="">Choose a vehicle…</option>
-                        <optgroup th:each="c : ${customers}" th:label="${c.fullName + ' (' + c.code + ')'}"
-                                  th:unless="${c.vehicles.isEmpty()}">
-                            <option th:each="v : ${c.vehicles}" th:value="${v.code}"
-                                    th:text="${v.licensePlate + ' – ' + v.brand + ' ' + v.model}">1234ABC – Seat Leon</option>
+                        <optgroup data-th-each="c : ${customers}" data-th-label="${c.fullName + ' (' + c.code + ')'}"
+                                  data-th-unless="${c.vehicles.isEmpty()}">
+                            <option data-th-each="v : ${c.vehicles}" data-th-value="${v.code}"
+                                    data-th-text="${v.licensePlate + ' – ' + v.brand + ' ' + v.model}">1234ABC – Seat Leon</option>
                         </optgroup>
                     </select>
                 </label>
@@ -32,33 +32,33 @@
         </form>
     </details>
 
-    <form class="filters" method="get" th:action="@{/repair-orders}">
+    <form class="filters" method="get" data-th-action="@{/repair-orders}">
         <select name="status">
             <option value="">Active orders</option>
-            <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}" th:selected="${s == status}">OPEN</option>
+            <option data-th-each="s : ${statuses}" data-th-value="${s}" data-th-text="${s}" data-th-selected="${s == status}">OPEN</option>
         </select>
         <button type="submit" class="button">Show</button>
     </form>
 
-    <p class="empty" th:if="${orders.isEmpty()}">No repair orders.</p>
-    <table th:unless="${orders.isEmpty()}">
+    <p class="empty" data-th-if="${orders.isEmpty()}">No repair orders.</p>
+    <table data-th-unless="${orders.isEmpty()}">
         <thead>
         <tr><th>Order</th><th>Customer</th><th>Vehicle</th><th>Problem</th><th>Jobs</th><th>Hours</th><th>Opened</th><th>Status</th></tr>
         </thead>
         <tbody>
-        <tr th:each="o : ${orders}">
-            <td><a th:href="@{/repair-orders/{code}(code=${o.code})}" th:text="${o.code}">RO-1001</a></td>
-            <td><a th:href="@{/customers/{code}(code=${o.customer.code})}" th:text="${o.customer.fullName}">John Smith</a></td>
-            <td th:text="${o.vehicle.licensePlate}">1234ABC</td>
-            <td th:text="${o.problemDescription}">Brakes squeal</td>
-            <td class="number" th:text="${o.jobs.size()}">2</td>
-            <td class="number" th:text="${o.totalHours}">1.50</td>
-            <td th:text="${#temporals.format(o.openedAt, 'dd/MM/yyyy HH:mm')}">01/12/2026 09:00</td>
-            <td><span class="badge" th:text="${o.status}">IN_PROGRESS</span></td>
+        <tr data-th-each="o : ${orders}">
+            <td><a data-th-href="@{/repair-orders/{code}(code=${o.code})}" data-th-text="${o.code}">RO-1001</a></td>
+            <td><a data-th-href="@{/customers/{code}(code=${o.customer.code})}" data-th-text="${o.customer.fullName}">John Smith</a></td>
+            <td data-th-text="${o.vehicle.licensePlate}">1234ABC</td>
+            <td data-th-text="${o.problemDescription}">Brakes squeal</td>
+            <td class="number" data-th-text="${o.jobs.size()}">2</td>
+            <td class="number" data-th-text="${o.totalHours}">1.50</td>
+            <td data-th-text="${#temporals.format(o.openedAt, 'dd/MM/yyyy HH:mm')}">01/12/2026 09:00</td>
+            <td><span class="badge" data-th-text="${o.status}">IN_PROGRESS</span></td>
         </tr>
         </tbody>
     </table>
 </main>
-<footer th:replace="~{fragments :: footer}"></footer>
+<footer data-th-replace="~{fragments :: footer}"></footer>
 </body>
 </html>

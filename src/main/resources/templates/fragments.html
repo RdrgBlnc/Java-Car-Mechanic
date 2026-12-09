@@ -1,57 +1,55 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en">
 <!-- Shared pieces of every page: <head>, navigation bar, messages and footer. -->
-<head th:fragment="head(title)">
+<head data-th-fragment="head(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="${title} + ' · Car Repair Workshop'">Car Repair Workshop</title>
-    <link rel="icon" type="image/svg+xml" th:href="@{/images/logo.svg}" href="../static/images/logo.svg">
-    <link rel="stylesheet" th:href="@{/css/dashboard.css}" href="../static/css/dashboard.css">
+    <title data-th-text="${title} + ' · Car Repair Workshop'">Car Repair Workshop</title>
+    <link rel="icon" type="image/svg+xml" data-th-href="@{/images/logo.svg}" href="../static/images/logo.svg">
+    <link rel="stylesheet" data-th-href="@{/css/dashboard.css}" href="../static/css/dashboard.css">
 </head>
 <body>
 
-<nav class="topnav" th:fragment="nav(active)">
+<nav class="topnav" data-th-fragment="nav(active)">
     <div class="topnav-inner">
-        <a class="brand" th:href="@{/dashboard}">
-            <img class="logo" th:src="@{/images/logo.svg}" src="../static/images/logo.svg" alt="" width="36" height="36">
+        <a class="brand" data-th-href="@{/dashboard}">
+            <img class="logo" data-th-src="@{/images/logo.svg}" src="../static/images/logo.svg" alt="" width="36" height="36">
             <span>Car Repair Workshop</span>
         </a>
         <div class="navlinks">
-            <a th:href="@{/dashboard}" th:classappend="${active == 'dashboard'} ? 'active'">Dashboard</a>
-            <a th:href="@{/customers}" th:classappend="${active == 'customers'} ? 'active'">Customers</a>
-            <a th:href="@{/appointments}" th:classappend="${active == 'appointments'} ? 'active'">Appointments</a>
-            <a th:href="@{/repair-orders}" th:classappend="${active == 'orders'} ? 'active'">Repair orders</a>
-            <a th:href="@{/parts}" th:classappend="${active == 'parts'} ? 'active'">Spare parts</a>
-            <a th:href="@{/invoices}" th:classappend="${active == 'invoices'} ? 'active'">Invoices</a>
-            <a th:href="@{/mechanics}" th:classappend="${active == 'mechanics'} ? 'active'">Mechanics</a>
-            <a th:href="@{/mechanic-pay}" th:classappend="${active == 'pay'} ? 'active'">Mechanic pay</a>
-            <a th:href="@{/audit}" th:classappend="${active == 'audit'} ? 'active'">Audit log</a>
+            <a data-th-href="@{/dashboard}" data-th-classappend="${active == 'dashboard'} ? 'active'">Dashboard</a>
+            <a data-th-href="@{/customers}" data-th-classappend="${active == 'customers'} ? 'active'">Customers</a>
+            <a data-th-href="@{/appointments}" data-th-classappend="${active == 'appointments'} ? 'active'">Appointments</a>
+            <a data-th-href="@{/repair-orders}" data-th-classappend="${active == 'orders'} ? 'active'">Repair orders</a>
+            <a data-th-href="@{/parts}" data-th-classappend="${active == 'parts'} ? 'active'">Spare parts</a>
+            <a data-th-href="@{/invoices}" data-th-classappend="${active == 'invoices'} ? 'active'">Invoices</a>
+            <a data-th-href="@{/mechanics}" data-th-classappend="${active == 'mechanics'} ? 'active'">Mechanics</a>
+            <a data-th-href="@{/mechanic-pay}" data-th-classappend="${active == 'pay'} ? 'active'">Mechanic pay</a>
+            <a data-th-href="@{/audit}" data-th-classappend="${active == 'audit'} ? 'active'">Audit log</a>
         </div>
         <div class="userbox">
-            <th:block th:if="${currentUser != null}">
-                <span class="who">
-                    <strong th:text="${currentUser.fullName}">Rita Reception</strong>
-                    <span class="role" th:text="${currentUser.role}">RECEPTIONIST</span>
-                </span>
-                <form method="post" th:action="@{/logout}">
-                    <button type="submit" class="linklike">Sign out</button>
-                </form>
-            </th:block>
-            <a th:unless="${currentUser != null}" class="button small" th:href="@{/login}">Sign in</a>
+            <span class="who" data-th-if="${currentUser != null}">
+                <strong data-th-text="${currentUser.fullName}">Rita Reception</strong>
+                <span class="role" data-th-text="${currentUser.role}">RECEPTIONIST</span>
+            </span>
+            <form method="post" data-th-if="${currentUser != null}" data-th-action="@{/logout}">
+                <button type="submit" class="linklike">Sign out</button>
+            </form>
+            <a data-th-unless="${currentUser != null}" class="button small" data-th-href="@{/login}">Sign in</a>
         </div>
     </div>
 </nav>
 
 <!-- Result of the last form (Post/Redirect/Get): green message, amber warning or red error -->
-<div th:fragment="messages" class="messages">
-    <p class="flash ok" th:if="${message}" th:text="${message}">Customer CUS-0003 registered</p>
-    <p class="flash warn" th:if="${warning}" th:text="${warning}">Actual cost above the quote</p>
-    <p class="flash error" th:if="${error}" th:text="${error}">Only RECEPTIONIST or ADMIN can do this</p>
+<div data-th-fragment="messages" class="messages">
+    <p class="flash ok" data-th-if="${message}" data-th-text="${message}">Customer CUS-0003 registered</p>
+    <p class="flash warn" data-th-if="${warning}" data-th-text="${warning}">Actual cost above the quote</p>
+    <p class="flash error" data-th-if="${error}" data-th-text="${error}">Only RECEPTIONIST or ADMIN can do this</p>
 </div>
 
-<footer th:fragment="footer">
+<footer data-th-fragment="footer">
     Team 10 &middot; Car Repair Workshop &middot; Spring Boot + Thymeleaf
-    &middot; REST API under <code>/api</code> (<a th:href="@{/swagger-ui.html}">Swagger UI</a>)
+    &middot; REST API under <code>/api</code> (<a data-th-href="@{/swagger-ui.html}">Swagger UI</a>)
 </footer>
 
 </body>

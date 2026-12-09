@@ -1,21 +1,21 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head('Mechanics')}"></head>
+<html lang="en">
+<head data-th-replace="~{fragments :: head('Mechanics')}"></head>
 <body>
-<nav th:replace="~{fragments :: nav('mechanics')}"></nav>
+<nav data-th-replace="~{fragments :: nav('mechanics')}"></nav>
 <main>
-    <div th:replace="~{fragments :: messages}"></div>
+    <div data-th-replace="~{fragments :: messages}"></div>
     <h1>Mechanics</h1>
 
     <details class="form-panel">
         <summary>Register a mechanic</summary>
-        <form method="post" th:action="@{/mechanics}">
+        <form method="post" data-th-action="@{/mechanics}">
             <div class="form-grid">
                 <label>First name <input name="firstName" required maxlength="60"></label>
                 <label>Last name <input name="lastName" required maxlength="60"></label>
                 <label>Specialty
                     <select name="specialty" required>
-                        <option th:each="s : ${specialties}" th:value="${s}" th:text="${s.label}">Engine and mechanics</option>
+                        <option data-th-each="s : ${specialties}" data-th-value="${s}" data-th-text="${s.label}">Engine and mechanics</option>
                     </select>
                 </label>
                 <label>Hourly rate (EUR) <input name="hourlyRate" type="number" required min="0.01" step="0.01" value="40.00"></label>
@@ -27,20 +27,20 @@
         </form>
     </details>
 
-    <p class="empty" th:if="${mechanics.isEmpty()}">No active mechanics.</p>
-    <table th:unless="${mechanics.isEmpty()}">
+    <p class="empty" data-th-if="${mechanics.isEmpty()}">No active mechanics.</p>
+    <table data-th-unless="${mechanics.isEmpty()}">
         <thead><tr><th>Code</th><th>Name</th><th>Specialty</th><th>Hourly rate</th><th>Login</th><th></th><th>Change rate (finance)</th></tr></thead>
         <tbody>
-        <tr th:each="m : ${mechanics}">
-            <td th:text="${m.code}">MEC-001</td>
-            <td th:text="${m.fullName}">Michael Brown</td>
-            <td><span class="badge" th:text="${m.specialty.label}">Engine and mechanics</span></td>
-            <td class="number" th:text="${m.hourlyRate} + ' EUR'">45.00 EUR</td>
-            <td th:text="${m.user} ? ${m.user.username} : '—'">engine1</td>
-            <td><a th:href="@{/appointments(mechanic=${m.code})}">Today's appointments</a></td>
+        <tr data-th-each="m : ${mechanics}">
+            <td data-th-text="${m.code}">MEC-001</td>
+            <td data-th-text="${m.fullName}">Michael Brown</td>
+            <td><span class="badge" data-th-text="${m.specialty.label}">Engine and mechanics</span></td>
+            <td class="number" data-th-text="${m.hourlyRate} + ' EUR'">45.00 EUR</td>
+            <td data-th-text="${m.user} ? ${m.user.username} : '—'">engine1</td>
+            <td><a data-th-href="@{/appointments(mechanic=${m.code})}">Today's appointments</a></td>
             <td>
-                <form class="inline-form" method="post" th:action="@{/mechanics/{code}/rate(code=${m.code})}">
-                    <input name="hourlyRate" type="number" min="0.01" step="0.01" required th:value="${m.hourlyRate}">
+                <form class="inline-form" method="post" data-th-action="@{/mechanics/{code}/rate(code=${m.code})}">
+                    <input name="hourlyRate" type="number" min="0.01" step="0.01" required data-th-value="${m.hourlyRate}">
                     <button type="submit" class="button tiny secondary">Save</button>
                 </form>
             </td>
@@ -48,6 +48,6 @@
         </tbody>
     </table>
 </main>
-<footer th:replace="~{fragments :: footer}"></footer>
+<footer data-th-replace="~{fragments :: footer}"></footer>
 </body>
 </html>
