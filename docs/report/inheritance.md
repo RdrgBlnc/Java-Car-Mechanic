@@ -2,7 +2,7 @@
 
 Three diagrams show every place the project uses inheritance or interfaces. The PlantUML sources are in
 `docs/diagrams/inheritance-*.puml`; the PNG exports are in `docs/diagrams/png/`. The Mermaid versions
-below render directly on GitHub.
+below render in Markdown viewers such as IntelliJ.
 
 ## 1. Repair jobs: abstract class and subclasses
 

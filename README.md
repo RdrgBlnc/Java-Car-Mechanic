@@ -4,7 +4,16 @@
 
 Final project (CP2), Team 10. Spring Boot 3 + Java 21 + Maven + H2 + Thymeleaf.
 
-Git repository: https://github.com/RdrgBlnc/Java-Car-Mechanic.git
+Submitted as `Team10_FinalProject.zip`. Where to find each part in this folder:
+
+| What | Where |
+|---|---|
+| Final report (PDF), with the AI usage log and contribution table as appendices | `docs/report/Team10_Report.pdf` |
+| User guide (PDF): how each role signs in and what they can do | `docs/user-guide/Team10_UserGuide.pdf` |
+| Running instructions | `docs/Team10_RunningInstructions.txt` |
+| JaCoCo coverage report | `docs/coverage/index.html` |
+| Diagrams (use case, class, ER, inheritance) | `docs/diagrams/png/` (sources in `docs/diagrams/`) |
+| Source code and tests | `src/main/java`, `src/test/java` |
 
 ## Requirements
 
@@ -65,7 +74,8 @@ Start without it (users only) to follow `docs/requests/*.http` from CUS-0001:
 ./mvnw clean test          # Windows: .\mvnw.cmd clean test
 ```
 
-The JaCoCo coverage report is generated at `target/site/jacoco/index.html`.
+The JaCoCo coverage report is generated at `target/site/jacoco/index.html`; the submitted copy is
+`docs/coverage/index.html`.
 Target: at least 70% line coverage on the `service` package.
 
 ## Project structure
@@ -90,6 +100,7 @@ docs/
 ├── diagrams/      PlantUML sources (use case, class, ER, inheritance), schema.sql, png/ exports
 ├── user-guide/    user-guide.md (all roles) + detailed API guides per role
 ├── requests/      IntelliJ HTTP request files
+├── coverage/      JaCoCo coverage report (open index.html)
 └── Team10_RunningInstructions.txt
 ```
 

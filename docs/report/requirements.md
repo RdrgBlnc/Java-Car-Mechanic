@@ -69,7 +69,7 @@ Everybody can read; every change checks the role in the service layer (`AccessPo
 | Architecture | Thin controllers, rules in services | `controller` → `service` → `repository` → `model` packages |
 | Errors | Own exception hierarchy, one handler, same JSON body, no stack traces | `WorkshopException`, `GlobalExceptionHandler`, `ErrorResponse` |
 | Validation | Bean Validation on every request | `@Valid` request records, `fieldErrors` in the response |
-| Testing | 25+ unit tests, JaCoCo ≥ 70% on `service`, `mvn test` green on a clean clone | JUnit 5, Mockito, AssertJ, JaCoCo plugin |
+| Testing | 25+ unit tests, JaCoCo ≥ 70% on `service`, `mvn test` green on a fresh copy of the project | JUnit 5, Mockito, AssertJ, JaCoCo plugin |
 | Security | Role checks in the service layer, no secrets in code, no SQL by string concatenation | `AccessPolicy`, Spring Data JPA |
 | Time | Testable business logic | `Clock` injected everywhere |
 | Data | Invented sample data only | `DataLoader` |

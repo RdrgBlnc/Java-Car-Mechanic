@@ -1,6 +1,6 @@
 # Team contribution table
 
-Every member committed their own steps; the Git history shows who did what.
+Each member wrote and tested their own steps.
 
 | Member | Steps | Main work |
 |--------------|----------|----------------------------------------------------------------------------|

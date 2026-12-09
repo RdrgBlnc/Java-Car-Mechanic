@@ -13,7 +13,7 @@ diagrams were checked against that file.
 | UML class diagram, services and patterns | [`../diagrams/class-diagram-design.puml`](../diagrams/class-diagram-design.puml) |
 
 To render the diagrams, use the IntelliJ "PlantUML Integration" plugin or paste them into
-https://www.plantuml.com/plantuml. The overview below also renders directly on GitHub.
+https://www.plantuml.com/plantuml. The overview below also renders in Markdown viewers such as IntelliJ.
 
 ```mermaid
 erDiagram

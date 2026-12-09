@@ -8,7 +8,7 @@ subtitle: "CP2 Final Project – Team 10 – Final report"
 **Team 10:** Nicolas (Person A), Laura (Person B), Rodrigo (Person C), Iciar (Person D)\
 **Technology:** Java 21, Spring Boot 3.5, Maven, H2 (database file), Spring Data JPA, Thymeleaf, JUnit 5,
 Mockito, JaCoCo, springdoc (Swagger UI)\
-**Repository:** https://github.com/RdrgBlnc/Java-Car-Mechanic.git
+**Submission:** `Team10_FinalProject.zip` (source in `src/`, documents in `docs/`, coverage in `docs/coverage/`)
 
 ## 1. Introduction
 
