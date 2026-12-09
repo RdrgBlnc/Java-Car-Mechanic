@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head data-th-replace="~{fragments :: head('Mechanics')}"></head>
+<head data-th-replace="~{fragments :: head('Mechanics')}"><title>Car Repair Workshop</title></head>
 <body>
 <nav data-th-replace="~{fragments :: nav('mechanics')}"></nav>
 <main>
@@ -40,7 +40,7 @@
             <td><a data-th-href="@{/appointments(mechanic=${m.code})}">Today's appointments</a></td>
             <td>
                 <form class="inline-form" method="post" data-th-action="@{/mechanics/{code}/rate(code=${m.code})}">
-                    <input name="hourlyRate" type="number" min="0.01" step="0.01" required data-th-value="${m.hourlyRate}">
+                    <input aria-label="Hourly rate (EUR)" name="hourlyRate" type="number" min="0.01" step="0.01" required data-th-value="${m.hourlyRate}">
                     <button type="submit" class="button tiny secondary">Save</button>
                 </form>
             </td>

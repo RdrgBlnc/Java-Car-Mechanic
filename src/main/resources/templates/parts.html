@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head data-th-replace="~{fragments :: head('Spare parts')}"></head>
+<head data-th-replace="~{fragments :: head('Spare parts')}"><title>Car Repair Workshop</title></head>
 <body>
 <nav data-th-replace="~{fragments :: nav('parts')}"></nav>
 <main>
@@ -25,7 +25,7 @@
     </details>
 
     <form class="filters" method="get" data-th-action="@{/parts}">
-        <input type="search" name="search" data-th-value="${search}" placeholder="Part name">
+        <input aria-label="Search parts" type="search" name="search" data-th-value="${search}" placeholder="Part name">
         <button type="submit" class="button">Search</button>
         <a class="button secondary" data-th-href="@{/parts}">All parts</a>
         <a class="button secondary" data-th-href="@{/parts(lowStock=true)}">Low on stock only</a>
@@ -52,7 +52,7 @@
             <td>
                 <form class="inline-form" method="post" data-th-action="@{/parts/{code}/stock(code=${p.code})}">
                     <input type="hidden" name="back" data-th-value="${lowStock} ? '/parts?lowStock=true' : '/parts'">
-                    <input name="quantity" type="number" min="1" value="5" required>
+                    <input aria-label="Quantity" name="quantity" type="number" min="1" value="5" required>
                     <button type="submit" class="button tiny secondary">Add</button>
                 </form>
             </td>

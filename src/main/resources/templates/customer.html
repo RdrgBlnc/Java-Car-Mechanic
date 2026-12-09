@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head data-th-replace="~{fragments :: head(${customer.fullName})}"></head>
+<head data-th-replace="~{fragments :: head(${customer.fullName})}"><title>Car Repair Workshop</title></head>
 <body>
 <nav data-th-replace="~{fragments :: nav('customers')}"></nav>
 <main>
@@ -46,7 +46,7 @@
                 <form class="inline-form" method="post" data-th-action="@{/repair-orders}">
                     <input type="hidden" name="vehicleCode" data-th-value="${v.code}">
                     <input type="hidden" name="back" data-th-value="'/customers/' + ${customer.code}">
-                    <input name="problemDescription" required maxlength="500" placeholder="Problem described by the customer">
+                    <input aria-label="Problem description" name="problemDescription" required maxlength="500" placeholder="Problem described by the customer">
                     <button type="submit" class="button tiny">Open order</button>
                 </form>
             </td>

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head data-th-replace="~{fragments :: head('Repair orders')}"></head>
+<head data-th-replace="~{fragments :: head('Repair orders')}"><title>Car Repair Workshop</title></head>
 <body>
 <nav data-th-replace="~{fragments :: nav('orders')}"></nav>
 <main>
@@ -14,7 +14,7 @@
                 <label>Vehicle
                     <select name="vehicleCode" required>
                         <option value="">Choose a vehicle…</option>
-                        <optgroup data-th-each="c : ${customers}" data-th-label="${c.fullName + ' (' + c.code + ')'}"
+                        <optgroup label="Customer" data-th-each="c : ${customers}" data-th-label="${c.fullName + ' (' + c.code + ')'}"
                                   data-th-unless="${c.vehicles.isEmpty()}">
                             <option data-th-each="v : ${c.vehicles}" data-th-value="${v.code}"
                                     data-th-text="${v.licensePlate + ' – ' + v.brand + ' ' + v.model}">1234ABC – Seat Leon</option>
@@ -33,7 +33,7 @@
     </details>
 
     <form class="filters" method="get" data-th-action="@{/repair-orders}">
-        <select name="status">
+        <select aria-label="Status" name="status">
             <option value="">Active orders</option>
             <option data-th-each="s : ${statuses}" data-th-value="${s}" data-th-text="${s}" data-th-selected="${s == status}">OPEN</option>
         </select>

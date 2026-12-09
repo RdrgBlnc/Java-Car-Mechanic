@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head data-th-replace="~{fragments :: head(${order.code})}"></head>
+<head data-th-replace="~{fragments :: head(${order.code})}"><title>Car Repair Workshop</title></head>
 <body>
 <nav data-th-replace="~{fragments :: nav('orders')}"></nav>
 <main data-th-with="status=${order.status.name()}, working=${order.status.name() == 'IN_PROGRESS'}">
@@ -51,7 +51,7 @@
     <form class="actions-row" method="post" data-th-action="@{/repair-orders/{code}/status(code=${order.code})}"
           data-th-unless="${nextStatuses.isEmpty()}">
         <span>Move the order to</span>
-        <select name="status">
+        <select aria-label="New status" name="status">
             <option data-th-each="s : ${nextStatuses}" data-th-value="${s}" data-th-text="${s}">IN_PROGRESS</option>
         </select>
         <button type="submit" class="button small">Change status</button>
@@ -130,7 +130,7 @@
                 <td colspan="6">
                     <form class="inline-form" method="post"
                           data-th-action="@{/repair-orders/{code}/jobs/{id}/mechanics(code=${order.code}, id=${j.id})}">
-                        <select name="mechanicCode" required>
+                        <select aria-label="Mechanic" name="mechanicCode" required>
                             <option value="">Assign mechanic…</option>
                             <option data-th-each="m : ${mechanics}" data-th-value="${m.code}"
                                     data-th-text="${m.fullName + ' (' + m.specialty + ')'}">Michael Brown (ENGINE)</option>
@@ -139,19 +139,19 @@
                     </form>
                     <form class="inline-form" method="post" data-th-if="${working and !j.completed}"
                           data-th-action="@{/repair-orders/{code}/jobs/{id}/hours(code=${order.code}, id=${j.id})}">
-                        <input name="hours" type="number" min="0.25" max="12" step="0.25" placeholder="Hours" required>
-                        <input name="workDate" type="date" data-th-value="${today}">
-                        <input name="notes" maxlength="300" placeholder="What was done">
+                        <input aria-label="Hours" name="hours" type="number" min="0.25" max="12" step="0.25" placeholder="Hours" required>
+                        <input aria-label="Work date" name="workDate" type="date" data-th-value="${today}">
+                        <input aria-label="Notes" name="notes" maxlength="300" placeholder="What was done">
                         <button type="submit" class="button tiny">Log hours</button>
                     </form>
                     <form class="inline-form" method="post" data-th-if="${!j.completed}"
                           data-th-action="@{/repair-orders/{code}/jobs/{id}/parts(code=${order.code}, id=${j.id})}">
-                        <select name="partCode" required>
+                        <select aria-label="Spare part" name="partCode" required>
                             <option value="">Spare part…</option>
                             <option data-th-each="p : ${availableParts}" data-th-value="${p.code}"
                                     data-th-text="${p.name + ' (' + p.availableQuantity + ' available, ' + p.unitPrice + ' EUR)'}">Brake pads</option>
                         </select>
-                        <input name="quantity" type="number" min="1" value="1" required>
+                        <input aria-label="Quantity" name="quantity" type="number" min="1" value="1" required>
                         <button type="submit" class="button tiny secondary">Add part</button>
                     </form>
                     <form class="inline-form" method="post" data-th-if="${working and !j.completed}"
@@ -211,7 +211,7 @@
     <h2>Quotes</h2>
     <form class="actions-row" method="post" data-th-action="@{/repair-orders/{code}/quotes(code=${order.code})}"
           data-th-if="${status == 'OPEN' or status == 'QUOTED'}">
-        <input name="notes" maxlength="500" placeholder="Notes for the customer (optional)">
+        <input aria-label="Notes for the customer" name="notes" maxlength="500" placeholder="Notes for the customer (optional)">
         <button type="submit" class="button small">Create quote from the jobs and parts</button>
     </form>
     <p class="empty" data-th-if="${quotes.isEmpty()}">No quotes yet.</p>
@@ -237,7 +237,7 @@
                 </form>
                 <form class="inline-form" method="post" data-th-if="${q.status.isPending()}"
                       data-th-action="@{/repair-orders/{code}/quotes/{quote}/reject(code=${order.code}, quote=${q.code})}">
-                    <input name="reason" maxlength="300" placeholder="Reason">
+                    <input aria-label="Reason" name="reason" maxlength="300" placeholder="Reason">
                     <button type="submit" class="button tiny danger">Reject</button>
                 </form>
             </td>
@@ -268,11 +268,11 @@
               data-th-unless="${invoice.paid}">
             <input type="hidden" name="invoiceCode" data-th-value="${invoice.code}">
             <span>Record a payment</span>
-            <input name="amount" type="number" min="0.01" step="0.01" required data-th-value="${invoice.outstandingAmount}">
-            <select name="method" required>
+            <input aria-label="Amount (EUR)" name="amount" type="number" min="0.01" step="0.01" required data-th-value="${invoice.outstandingAmount}">
+            <select aria-label="Payment method" name="method" required>
                 <option data-th-each="m : ${paymentMethods}" data-th-value="${m}" data-th-text="${m}">CARD</option>
             </select>
-            <input name="reference" maxlength="60" placeholder="Reference (optional)">
+            <input aria-label="Payment reference" name="reference" maxlength="60" placeholder="Reference (optional)">
             <button type="submit" class="button small">Record payment</button>
             <span class="hint">Finance or admin. More than what is owed is refused.</span>
         </form>
