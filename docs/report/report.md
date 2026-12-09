@@ -320,6 +320,13 @@ See `docs/report/contribution-table.md` (who did each step) and the Git history.
 
 ## 15. AI usage log
 
-The complete log is `docs/report/ai-usage-log.md` (appended at the end of this PDF). Every member
-recorded which parts were written with AI help, what they changed after reading the result, and how they
-tested it.
+The complete log is `docs/report/ai-usage-log.md` (Appendix B of this PDF). It is organised by the four
+uses of AI that the course guidelines allow:
+
+1. Writing one method, class or test at a time, from our own design.
+2. Explaining an error message or a stack trace.
+3. Suggesting test cases or edge cases we may have missed.
+4. Reviewing our code for bugs, readability or security issues.
+
+For every entry, the member recorded what they asked for, what they changed after reading the result,
+and how they tested it.
