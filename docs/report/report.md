@@ -271,10 +271,10 @@ tried as any demo user.
 
 | Item | Value |
 |---|---|
-| Test classes | 45 |
-| Test methods (`@Test` / `@ParameterizedTest`) | 288 (more test runs, because parameterized tests run once per value) |
+| Test classes | 46 |
+| Test methods (`@Test` / `@ParameterizedTest`) | 289 (more test runs, because parameterized tests run once per value) |
 | Unit tests (entities, services with Mockito, rules, form helpers) | 33 classes |
-| Integration tests (bonus): full application with MockMvc and H2 | `BillingFlowIntegrationTest`, `RepairOrderFlowIntegrationTest`, `DemoDataIntegrationTest`, `WebPagesTest`, `WebFormsFlowTest`, `CarWorkshopApplicationTests` |
+| Integration tests (bonus): full application with MockMvc and H2 | `BillingFlowIntegrationTest`, `RepairOrderFlowIntegrationTest`, `DemoDataIntegrationTest`, `WebPagesTest`, `WebFormsFlowTest`, `RecordLockConcurrencyTest`, `CarWorkshopApplicationTests` |
 | Slice tests | `@WebMvcTest` (`CustomerControllerTest`, `DashboardControllerTest`), `@DataJpaTest` (`AuditLogServiceTest`, `DataLoaderTest`, repository tests) |
 | JaCoCo line coverage, `service` package | see `target/site/jacoco/index.html` after `mvn clean test` (copy in `docs/coverage/`) – target ≥ 70% |
 | Command | `mvnw clean test` on a clean clone (Windows: `.\mvnw.cmd clean test`) |
@@ -288,7 +288,7 @@ exceptions. Time is fixed with a `Clock` (1 December 2026, 09:00, Europe/Madrid)
 | Cost calculations | `CostCalculatorTest`, `CostServiceTest` | over quote, overpayment (`InvoiceTest`, `PaymentServiceTest`) |
 | Payment rules | `PercentageRuleTest` (60% of 180 = 108.00), `FixedFeeRuleTest` | negative, zero, > 100% → `InvalidPaymentRuleException`; not invoiced, in progress, no invoice, split rounding (`MechanicPayServiceTest`) |
 | Appointment conflicts | `AppointmentServiceTest` | overlap, touching slots, cancelled ignored; web form shows the conflict (`WebFormsFlowTest`) |
-| Record locking | `RecordLockServiceTest` | locked by another user, released, expired |
+| Record locking | `RecordLockServiceTest` | locked by another user, released, expired; 8 users locking the same order at the same moment → exactly one gets it, the others a 409 (`RecordLockConcurrencyTest`) |
 | Role-based access | `AccessPolicyTest`, `RepairOrderServiceTest` | engine mechanic edits a bodywork job → 403; mechanic registers a customer on the web → refused |
 | Validation and errors | `RequestValidationTest`, `GlobalExceptionHandlerTest` | 400 with `fieldErrors`; wrong number in a web form |
 | Audit log | `AuditLogServiceTest` | unknown order, `from` after `to`, limit out of range, receptionist → 403 |

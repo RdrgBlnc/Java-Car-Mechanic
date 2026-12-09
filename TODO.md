@@ -172,7 +172,7 @@ This file is the shared implementation checklist for the remaining project work.
   - Document the final schema, relationships, statuses, and key constraints.
 
 - [ ] **D9 – QA lead**
-  - [x] 288 test methods in 45 classes, including integration tests of every page and form (`WebPagesTest`, `WebFormsFlowTest`).
+  - [x] 289 test methods in 46 classes, including a real eight-user race on the record lock (`RecordLockConcurrencyTest`) and integration tests of every page and form (`WebPagesTest`, `WebFormsFlowTest`).
   - [ ] Run `.\mvnw.cmd clean test` from a clean clone and write the result and the JaCoCo service coverage in report §12.
   - [ ] Copy `target/site/jacoco` into `docs/coverage/` for the ZIP.
   - [ ] Build the JAR and start it on another machine (`docs/Team10_RunningInstructions.txt`).

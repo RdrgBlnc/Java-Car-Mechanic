@@ -31,8 +31,11 @@ Team 10 - CP2 Final Project
    - Web pages:      http://localhost:8080          (dashboard)
    - Sign in:        http://localhost:8080/login
    - REST API docs:  http://localhost:8080/swagger-ui.html
-   - Database:       http://localhost:8080/h2-console
-                     JDBC URL jdbc:h2:file:./data/carworkshop, user sa, no password
+   - Database console: off by default (it gives full access to the data). Not needed to
+                     use or grade the app. To turn it on, start with
+                     java -jar Team10_CarWorkshop.jar --spring.h2.console.enabled=true
+                     and open http://localhost:8080/h2-console
+                     (JDBC URL jdbc:h2:file:./data/carworkshop, user sa, no password)
 
 4. LOGIN FOR EVERY ROLE
    On the sign-in page click one of these users (no password). In the REST API send the

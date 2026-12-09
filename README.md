@@ -35,7 +35,9 @@ Then open:
   use parts, quotes, invoices, payments, pay rule); every form goes through the same service as the API.
 - Swagger UI (REST API, try it with the `X-User-Id` field): http://localhost:8080/swagger-ui.html
 - API: http://localhost:8080/api/customers, with the header `X-User-Id: reception1` for changes
-- H2 console: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:file:./data/carworkshop`, user `sa`, no password)
+- H2 console: off by default, because it gives full access to the database. To look at the tables while developing,
+  start with `--spring.h2.console.enabled=true` and open http://localhost:8080/h2-console
+  (JDBC URL `jdbc:h2:file:./data/carworkshop`, user `sa`, no password)
 
 Running instructions for the grader: [`docs/Team10_RunningInstructions.txt`](docs/Team10_RunningInstructions.txt).
 User guide (all roles): [`docs/user-guide/user-guide.md`](docs/user-guide/user-guide.md).
