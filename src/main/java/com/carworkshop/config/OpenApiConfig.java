@@ -24,15 +24,15 @@ public class OpenApiConfig {
                 .version("1.0")
                 .description("Team 10, CP2 final project. Customers, appointments, repair orders, spare parts, "
                         + "quotes, invoices, payments, mechanic pay and the audit log. Say who you are with the "
-                        + ApiHeaders.CURRENT_USER + " header; the services check the user's role."));
+                        + ApiHeaders.CURRENT_USER + " header on every call; the services check the user's role."));
     }
 
     @Bean
     public OperationCustomizer currentUserHeader() {
         return (operation, handlerMethod) -> operation.addParametersItem(new HeaderParameter()
                 .name(ApiHeaders.CURRENT_USER)
-                .description("Username of the demo user making the request, e.g. reception1")
-                .required(false)
+                .description("Username of the demo user making the request, e.g. reception1. Every call needs it, reads included (403 without it)")
+                .required(true)
                 .schema(new StringSchema()._default("admin1")));
     }
 }

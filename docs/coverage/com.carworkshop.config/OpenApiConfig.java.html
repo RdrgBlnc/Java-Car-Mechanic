@@ -24,15 +24,15 @@ import org.springframework.context.annotation.Configuration;
 <span class="fc" id="L24">                .version(&quot;1.0&quot;)</span>
 <span class="fc" id="L25">                .description(&quot;Team 10, CP2 final project. Customers, appointments, repair orders, spare parts, &quot;</span>
                         + &quot;quotes, invoices, payments, mechanic pay and the audit log. Say who you are with the &quot;
-                        + ApiHeaders.CURRENT_USER + &quot; header; the services check the user's role.&quot;));
+                        + ApiHeaders.CURRENT_USER + &quot; header on every call; the services check the user's role.&quot;));
     }
 
     @Bean
     public OperationCustomizer currentUserHeader() {
 <span class="pc" id="L32">        return (operation, handlerMethod) -&gt; operation.addParametersItem(new HeaderParameter()</span>
 <span class="nc" id="L33">                .name(ApiHeaders.CURRENT_USER)</span>
-<span class="nc" id="L34">                .description(&quot;Username of the demo user making the request, e.g. reception1&quot;)</span>
-<span class="nc" id="L35">                .required(false)</span>
+<span class="nc" id="L34">                .description(&quot;Username of the demo user making the request, e.g. reception1. Every call needs it, reads included (403 without it)&quot;)</span>
+<span class="nc" id="L35">                .required(true)</span>
 <span class="nc" id="L36">                .schema(new StringSchema()._default(&quot;admin1&quot;)));</span>
     }
 }
