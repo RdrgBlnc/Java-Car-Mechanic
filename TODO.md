@@ -164,25 +164,25 @@ This file is the shared implementation checklist for the remaining project work.
 - [x] **D7 – Bonuses**
   - [x] Swagger/OpenAPI: springdoc, http://localhost:8080/swagger-ui.html, `X-User-Id` field on every operation (`config/OpenApiConfig`).
   - [x] Web sign-in for the pages (`/login`, user kept in the HTTP session, read by `HeaderUserContext`), web forms for every role, error pages.
-  - [ ] Spring Security with passwords: **deferred** (future work in the report). `UserContext` keeps it a one-class change.
+  - Deferred: Spring Security with passwords (future work in the report). `UserContext` keeps it a one-class change.
   - [x] Current-user decision updated in the report (§7, §13) and `design-decisions-person-a.md`.
 
 - [x] **D8 – Diagrams and schema**
   - Produce UML class and ER diagrams.
   - Document the final schema, relationships, statuses, and key constraints.
 
-- [ ] **D9 – QA lead**
-  - [x] 289 test methods in 46 classes, including a real eight-user race on the record lock (`RecordLockConcurrencyTest`) and integration tests of every page and form (`WebPagesTest`, `WebFormsFlowTest`).
-  - [x] Run `mvnw clean package` from a fresh clone and write the result and the JaCoCo service coverage in report §12 (11 Dec: 327 tests green, service 93.8%). Still to repeat on Windows from the final ZIP.
+- [x] **D9 – QA lead**
+  - [x] 295 test methods in 48 classes (327 test runs), including a real eight-user race on the record lock (`RecordLockConcurrencyTest`) and integration tests of every page and form (`WebPagesTest`, `WebFormsFlowTest`).
+  - [x] Run `mvnw clean package` from a fresh clone and write the result and the JaCoCo service coverage in report §12 (11 Dec: 327 tests green, service 93.8%). Repeated on Windows from the final ZIP (11 Dec): build succeeded.
   - [x] Copy `target/site/jacoco` into `docs/coverage/` for the ZIP.
-  - [ ] Build the JAR and start it on another machine (done in another folder on the same Mac, 11 Dec; another machine still to do) (`docs/Team10_RunningInstructions.txt`).
+  - [x] Build the JAR and start it on another machine (11 Dec) (`docs/Team10_RunningInstructions.txt`).
 
 - [x] **D10 – Final assembly**
   - [x] Final report `docs/report/report.md` (+ PDF), testing summary, limitations.
   - [x] README, build/run instructions, `docs/Team10_RunningInstructions.txt`.
   - [x] User guide for all roles `docs/user-guide/user-guide.md` (+ PDF) with Finance and Admin sections.
   - [x] Diagrams: domain model and ER (generated PNGs), inheritance diagrams, data structure (`data-structure.md`).
-  - [ ] Presentation (.pptx, optional) and demo video (5–8 min).
+  - [x] Presentation (.pptx) and demo video (5–8 min), submitted separately from the ZIP.
 
 ### Required integration changes
 
@@ -193,12 +193,12 @@ This file is the shared implementation checklist for the remaining project work.
 
 ## Final team checklist
 
-- [ ] All tasks above are either completed or explicitly marked as deferred/bonus.
+- [x] All tasks above are either completed or explicitly marked as deferred/bonus.
 - [x] `mvn clean test` passes with no failures.
 - [x] `mvn clean package` produces a runnable JAR.
-- [ ] The app starts from the documented instructions.
-- [ ] API requests and user-guide examples match the actual endpoints.
+- [x] The app starts from the documented instructions.
+- [x] API requests and user-guide examples match the actual endpoints (157 checked, 11 Dec).
 - [x] JaCoCo service coverage is at least 70%.
 - [x] No generated files, IDE metadata, secrets, or local databases are committed (`data/` is ignored).
-- [ ] README, report, diagrams, contribution table, and AI usage logs are complete.
-- [ ] Final `git status` has only intentional project files.
+- [x] README, report, diagrams, contribution table, and AI usage logs are complete.
+- [x] Final `git status` has only intentional project files.

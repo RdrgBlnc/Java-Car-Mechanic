@@ -106,7 +106,7 @@ docs/
 └── Team10_RunningInstructions.txt
 ```
 
-## API implemented so far (Person A)
+## API: customers, vehicles, mechanics and appointments (Person A)
 
 Every page needs a signed-in user (otherwise you are sent to `/login`) and every `/api` call, reads included,
 needs the `X-User-Id` header with a known user (otherwise 403). Changes need the `X-User-Id` header with a
@@ -145,7 +145,7 @@ impersonate it. Full Spring Security with password hashing is future work.
 
 Ready-made requests for IntelliJ's HTTP client: `docs/requests/person-a.http`.
 
-## API implemented so far (Person B)
+## API: repair orders, jobs and record locks (Person B)
 
 Changes need the `X-User-Id` header with an existing user (see "Current user" below).
 
@@ -181,7 +181,7 @@ Every error returns the same JSON body:
 
 Validation errors also include `"fieldErrors": { "email": "Email is not valid" }`.
 
-## API implemented so far (Person C)
+## API: spare parts, quotes, invoices and payments (Person C)
 
 | Method | URL | What it does |
 |---|---|---|
@@ -207,7 +207,7 @@ Validation errors also include `"fieldErrors": { "email": "Email is not valid" }
 Ready-made requests: `docs/requests/person-c.http`. Errors: 422 = not enough stock, cost above the quote,
 overpayment; 409 = second invoice, or two users changing the same part/invoice at once.
 
-## API implemented so far (Person D)
+## API: mechanic pay and audit log (Person D)
 
 | Method | URL | What it does |
 |---|---|---|
@@ -240,58 +240,6 @@ Ready-made requests: `docs/requests/person-d.http` (run `person-c.http` first). 
 Every form answers with a redirect (Post/Redirect/Get) and a green, amber or red message. The
 signed-in user is read by `HeaderUserContext` from the session when there is no `X-User-Id` header,
 so the services check roles, locks and rules exactly as for the API.
-
-## For teammates: what Person A's code gives you
-
-- **Enums** (`model/enums`): `UserRole`, `Specialty`, `RepairOrderStatus` (with `canTransitionTo`),
-  `AppointmentStatus`, `AppointmentType`, `QuoteStatus`, `PaymentStatus`, `AuditAction`.
-- **Exceptions** (`exception`): throw the specific ones from your services; the handler already maps them.
-  Need a new one? Extend the right group (`ResourceNotFoundException` → 404, `ConflictException` → 409,
-  `BusinessRuleException` → 422, `InvalidRequestException` → 400) and it is handled automatically.
-- **`BusinessCode`** (`model`): `BusinessCode.REPAIR_ORDER.format(id)` → `RO-1001`. Also SPARE_PART, QUOTE, INVOICE, PAYMENT.
-  Pattern: save the entity, then `saved.assignCode(BusinessCode.X.format(saved.getId()))`.
-- **`DomainValidation`** (`model`): `requireText`, `requirePositiveAmount` (BigDecimal, 2 decimals), `requireBetween`...
-  Use them in your entity constructors.
-- **`AuditService`**: call `recordFieldChange(...)`, `recordStatusChange(...)` or `recordCreation(...)`
-  whenever a cost, quote, rate or approval changes.
-- **Loading entities**: `customerService.getCustomer(code)`, `vehicleService.getVehicle(code)`,
-  `mechanicService.getMechanic(code)` never return null; they throw a NotFound exception.
-- **`TestData`** (`src/test/.../testdata`): `TestData.customer()`, `vehicle(owner)`, `mechanic(Specialty)`,
-  `fixedClock()`, `withId(entity, id)`, `saveWithId(id)` for mocked `save()`. Add your own builders there.
-- **Time**: inject `java.time.Clock` instead of calling `LocalDateTime.now()` so tests can fix the time.
-- **Current user**: inject `UserContext` (`security`) and call `currentUsername()`; it reads the
-  `X-User-Id` header for now, so do not read the header yourself.
-
-## For teammates: what Person B's code gives you
-
-- **Permissions** (`security/AccessPolicy`): `requireAnyRole(UserRole.FINANCE, ...)` returns the current
-  `AppUser` or throws 403; `requireCurrentMechanic()`, `requireCanWorkOn(job)` for the specialty rule.
-- **Demo users**: `admin1`, `reception1`, `finance1`, `parts1`, `engine1`, `body1`, `electric1` are created
-  at start-up by `config/DataLoader` (`workshop.seed-users=true`); the demo mechanics are already linked.
-  Other mechanics are linked to their user with `PUT /api/mechanics/{code}/user`.
-- **Repair orders**: `repairOrderService.getOrder(code)`; to change the status from another service
-  (e.g. INVOICED, CLOSED) call `repairOrderService.transition(order, target, username)`.
-- **Hours and costs**: `WorkLog.getLabourCost()` (hours × rate), `RepairJob.getTotalHours()`,
-  `RepairOrder.getHoursByMechanic()` (pay split), `RepairOrder.getCompletedAt()`.
-- **Locks** (`RecordLockService`): `acquireFor(type, id, username)` before editing any record,
-  `requireNotLockedByOthers(...)` for append-only changes; 409 is handled for you.
-- **Notifications**: implement `NotificationSender` to add a channel; `NotificationService.notifyCarReady(order)`.
-- **TestData**: `repairOrder(vehicle)`, `startWork(order)`, `engineJob()` / `bodyworkJob()` / `electricalJob()`,
-  `addJob(order, job, id)`, `logHours(job, mechanic, "2.5")`, `lock(...)`; `MutableClock` to move time forward.
-
-## For teammates: what Person C's code gives you
-
-- **Invoices for mechanic pay (D3)**: `invoiceService.getInvoiceForOrder(code)`; an order is invoiced when its
-  status is INVOICED or CLOSED. The invoice keeps the actual labour (`getLabourAmount()`) and parts separately.
-- **Costs** (`CostCalculator`): `actualLabour(order)`, `actualParts(usages)`, `estimatedLabour(order)`; all
-  BigDecimal with 2 decimals. `CostService.summarize(order)` gives the whole estimate-vs-actual picture.
-- **Audit (D4)**: quotes (`Quote`), invoices (`Invoice`), payments (`Payment`), parts (`SparePart`) and part
-  lines (on `RepairJob`) are all in the audit log.
-- **Demo data (D5)**: create parts with `new SparePart(partNumber, name, price, stock, reorderLevel)` and
-  `assignCode(BusinessCode.SPARE_PART.format(id))`; quotes and invoices are best created through the services.
-- **Events**: `RepairOrderStatusChanged` / `RepairJobRemoving` (`service/event`) to react to repair orders.
-- **TestData**: `sparePart()`, `partUsage(...)`, `quote(...)`, `approvedQuote(...)`, `invoice(...)`;
-  `TestAccess` gives a real `AccessPolicy` with `actAs("finance1", UserRole.FINANCE)`.
 
 ## Team 10
 
