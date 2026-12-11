@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RecordLockedException.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.exception</a> &gt; <span class="el_source">RecordLockedException.java</span></div><h1>RecordLockedException.java</h1><pre class="source lang-java linenums">package com.carworkshop.exception;
+
+import java.time.LocalDateTime;
+
+/** Another user holds the edit lock on a repair order (step B5). */
+public class RecordLockedException extends ConflictException {
+
+    private final String recordId;
+    private final String lockedBy;
+    private final LocalDateTime lockExpiresAt;
+
+    public RecordLockedException(String recordId, String lockedBy, LocalDateTime lockExpiresAt) {
+<span class="fc" id="L13">        super(&quot;Record &quot; + recordId + &quot; is currently being edited by &quot; + lockedBy</span>
+                + &quot;. Please wait until it becomes available (lock expires at &quot; + lockExpiresAt + &quot;).&quot;);
+<span class="fc" id="L15">        this.recordId = recordId;</span>
+<span class="fc" id="L16">        this.lockedBy = lockedBy;</span>
+<span class="fc" id="L17">        this.lockExpiresAt = lockExpiresAt;</span>
+<span class="fc" id="L18">    }</span>
+
+    public String getRecordId() {
+<span class="nc" id="L21">        return recordId;</span>
+    }
+
+    public String getLockedBy() {
+<span class="nc" id="L25">        return lockedBy;</span>
+    }
+
+    public LocalDateTime getLockExpiresAt() {
+<span class="fc" id="L29">        return lockExpiresAt;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

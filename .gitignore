@@ -27,3 +27,6 @@ target/
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# Local H2 database file (created when the app runs; start from the demo data by deleting it)
+data/

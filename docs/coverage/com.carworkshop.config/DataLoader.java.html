@@ -1,0 +1,330 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DataLoader.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.config</a> &gt; <span class="el_source">DataLoader.java</span></div><h1>DataLoader.java</h1><pre class="source lang-java linenums">package com.carworkshop.config;
+
+import com.carworkshop.model.AppUser;
+import com.carworkshop.model.Appointment;
+import com.carworkshop.model.BodyworkJob;
+import com.carworkshop.model.BusinessCode;
+import com.carworkshop.model.Customer;
+import com.carworkshop.model.EngineJob;
+import com.carworkshop.model.Invoice;
+import com.carworkshop.model.Mechanic;
+import com.carworkshop.model.PartUsage;
+import com.carworkshop.model.Payment;
+import com.carworkshop.model.Quote;
+import com.carworkshop.model.RepairJob;
+import com.carworkshop.model.RepairOrder;
+import com.carworkshop.model.SparePart;
+import com.carworkshop.model.Vehicle;
+import com.carworkshop.model.enums.AppointmentStatus;
+import com.carworkshop.model.enums.AppointmentType;
+import com.carworkshop.model.enums.AuditAction;
+import com.carworkshop.model.enums.PaymentMethod;
+import com.carworkshop.model.enums.RepairOrderStatus;
+import com.carworkshop.model.enums.Specialty;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.repository.AppUserRepository;
+import com.carworkshop.repository.AppointmentRepository;
+import com.carworkshop.repository.CustomerRepository;
+import com.carworkshop.repository.InvoiceRepository;
+import com.carworkshop.repository.MechanicRepository;
+import com.carworkshop.repository.PartUsageRepository;
+import com.carworkshop.repository.QuoteRepository;
+import com.carworkshop.repository.RepairOrderRepository;
+import com.carworkshop.repository.SparePartRepository;
+import com.carworkshop.repository.VehicleRepository;
+import com.carworkshop.service.AuditService;
+import com.carworkshop.service.CostCalculator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Demo data loaded at start-up (step D5). Invented data only.
+ *
+ * &lt;ul&gt;
+ *   &lt;li&gt;&lt;b&gt;Users&lt;/b&gt; ({@code workshop.seed-users}, on by default): one per role for the {@code X-User-Id}
+ *       header: admin1, reception1, finance1, parts1, engine1, body1, electric1.&lt;/li&gt;
+ *   &lt;li&gt;&lt;b&gt;Workshop data&lt;/b&gt; ({@code workshop.demo-data}, on by default): customer John Smith (CUS-0001)
+ *       with two cars, Mary Jones with one; mechanics Michael Brown (engine), Sara Lopez (bodywork) and
+ *       Ivan Ruiz (electrical), linked to their users; 11 spare parts (two below their reorder level);
+ *       appointments today and tomorrow; and two repair orders with an engine and a bodywork job:
+ *       &lt;ul&gt;
+ *         &lt;li&gt;RO-1001 (John's Seat, IN_PROGRESS): quote QUO-0001 approved, parts reserved, 1.5 h logged.
+ *             For the demo: take the lock, log hours, use parts, complete, invoice, pay.&lt;/li&gt;
+ *         &lt;li&gt;RO-1002 (John's Toyota, INVOICED): 3 h engine + 1 h bodywork = 175.00 labour + 107.50 parts
+ *             = 282.50 invoiced (INV-0001), 200.00 paid, 82.50 outstanding (Appendix E); mechanic pay at
+ *             60% = 105.00, split 78.75 / 26.25 by hours (Appendix F).&lt;/li&gt;
+ *       &lt;/ul&gt;&lt;/li&gt;
+ * &lt;/ul&gt;
+ *
+ * The services check the current user's role, and there is no user at start-up, so this class uses the
+ * entities and repositories directly; the entities still validate every value. Safe to run more than once:
+ * users are created only when missing, and the workshop data only when there are no customers yet.
+ * The database is a file kept between runs, so the workshop data is loaded on the first start only.
+ * Switch it off with {@code workshop.demo-data=false} (e.g. to follow the docs/requests/*.http files
+ * from an empty database).
+ */
+@Component
+public class DataLoader implements ApplicationRunner {
+
+<span class="fc" id="L82">    private static final Logger log = LoggerFactory.getLogger(DataLoader.class);</span>
+
+    /** username -&gt; full name and role. The mechanics' users are linked to their Mechanic below. */
+<span class="fc" id="L85">    static final Map&lt;String, UserSpec&gt; USERS = Map.of(</span>
+            &quot;admin1&quot;, new UserSpec(&quot;Alex Admin&quot;, UserRole.ADMIN),
+            &quot;reception1&quot;, new UserSpec(&quot;Rita Reception&quot;, UserRole.RECEPTIONIST),
+            &quot;finance1&quot;, new UserSpec(&quot;Frank Finance&quot;, UserRole.FINANCE),
+            &quot;parts1&quot;, new UserSpec(&quot;Paula Parts&quot;, UserRole.PARTS_MANAGER),
+            &quot;engine1&quot;, new UserSpec(&quot;Michael Brown&quot;, UserRole.MECHANIC),
+            &quot;body1&quot;, new UserSpec(&quot;Sara Lopez&quot;, UserRole.MECHANIC),
+            &quot;electric1&quot;, new UserSpec(&quot;Ivan Ruiz&quot;, UserRole.MECHANIC));
+
+<span class="fc" id="L94">    record UserSpec(String fullName, UserRole role) {</span>
+    }
+
+    private final AppUserRepository users;
+    private final CustomerRepository customers;
+    private final VehicleRepository vehicles;
+    private final MechanicRepository mechanics;
+    private final SparePartRepository parts;
+    private final AppointmentRepository appointments;
+    private final RepairOrderRepository orders;
+    private final PartUsageRepository partUsages;
+    private final QuoteRepository quotes;
+    private final InvoiceRepository invoices;
+    private final CostCalculator calculator;
+    private final AuditService auditService;
+    private final Clock clock;
+    private final boolean seedUsers;
+    private final boolean demoData;
+
+    public DataLoader(AppUserRepository users, CustomerRepository customers, VehicleRepository vehicles,
+                      MechanicRepository mechanics, SparePartRepository parts, AppointmentRepository appointments,
+                      RepairOrderRepository orders, PartUsageRepository partUsages, QuoteRepository quotes,
+                      InvoiceRepository invoices, CostCalculator calculator, AuditService auditService, Clock clock,
+                      @Value(&quot;${workshop.seed-users:true}&quot;) boolean seedUsers,
+<span class="fc" id="L118">                      @Value(&quot;${workshop.demo-data:true}&quot;) boolean demoData) {</span>
+<span class="fc" id="L119">        this.users = users;</span>
+<span class="fc" id="L120">        this.customers = customers;</span>
+<span class="fc" id="L121">        this.vehicles = vehicles;</span>
+<span class="fc" id="L122">        this.mechanics = mechanics;</span>
+<span class="fc" id="L123">        this.parts = parts;</span>
+<span class="fc" id="L124">        this.appointments = appointments;</span>
+<span class="fc" id="L125">        this.orders = orders;</span>
+<span class="fc" id="L126">        this.partUsages = partUsages;</span>
+<span class="fc" id="L127">        this.quotes = quotes;</span>
+<span class="fc" id="L128">        this.invoices = invoices;</span>
+<span class="fc" id="L129">        this.calculator = calculator;</span>
+<span class="fc" id="L130">        this.auditService = auditService;</span>
+<span class="fc" id="L131">        this.clock = clock;</span>
+<span class="fc" id="L132">        this.seedUsers = seedUsers;</span>
+<span class="fc" id="L133">        this.demoData = demoData;</span>
+<span class="fc" id="L134">    }</span>
+
+    @Override
+    @Transactional
+    public void run(ApplicationArguments args) {
+<span class="fc bfc" id="L139" title="All 4 branches covered.">        if (seedUsers || demoData) {</span>
+<span class="fc" id="L140">            int created = createUsers();</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">            if (created &gt; 0) {</span>
+<span class="fc" id="L142">                log.info(&quot;Created {} demo user(s) for the X-User-Id header&quot;, created);</span>
+            }
+        }
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        if (!demoData) {</span>
+<span class="fc" id="L146">            return;</span>
+        }
+<span class="fc bfc" id="L148" title="All 2 branches covered.">        if (customers.count() &gt; 0) {</span>
+<span class="fc" id="L149">            log.info(&quot;Demo data skipped: the database already has customers&quot;);</span>
+<span class="fc" id="L150">            return;</span>
+        }
+<span class="fc" id="L152">        loadWorkshop();</span>
+<span class="fc" id="L153">        log.info(&quot;Demo data loaded: John Smith (CUS-0001) with 2 cars, 3 mechanics, {} parts, RO-1001 in progress, &quot;</span>
+<span class="fc" id="L154">                + &quot;RO-1002 invoiced with 82.50 outstanding&quot;, parts.count());</span>
+<span class="fc" id="L155">    }</span>
+
+    private int createUsers() {
+<span class="fc" id="L158">        int created = 0;</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        for (String username : List.of(&quot;admin1&quot;, &quot;reception1&quot;, &quot;finance1&quot;, &quot;parts1&quot;, &quot;engine1&quot;, &quot;body1&quot;, &quot;electric1&quot;)) {</span>
+<span class="fc bfc" id="L160" title="All 2 branches covered.">            if (!users.existsByUsername(username)) {</span>
+<span class="fc" id="L161">                UserSpec spec = USERS.get(username);</span>
+<span class="fc" id="L162">                users.save(new AppUser(username, spec.fullName(), spec.role()));</span>
+<span class="fc" id="L163">                created++;</span>
+            }
+<span class="fc" id="L165">        }</span>
+<span class="fc" id="L166">        return created;</span>
+    }
+
+    private void loadWorkshop() {
+<span class="fc" id="L170">        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MINUTES);</span>
+<span class="fc" id="L171">        LocalDate today = now.toLocalDate();</span>
+
+        // ---------- Customers and vehicles (F1) ----------
+<span class="fc" id="L174">        Customer john = customer(&quot;John&quot;, &quot;Smith&quot;, &quot;+34 600 000 000&quot;, &quot;john@example.com&quot;, &quot;Madrid, Spain&quot;, today);</span>
+<span class="fc" id="L175">        Vehicle seat = vehicle(john, &quot;1234ABC&quot;, &quot;Seat&quot;, &quot;Leon&quot;, 2018, 84_500);</span>
+<span class="fc" id="L176">        Vehicle toyota = vehicle(john, &quot;5678DEF&quot;, &quot;Toyota&quot;, &quot;Corolla&quot;, 2020, 41_200);</span>
+<span class="fc" id="L177">        Customer mary = customer(&quot;Mary&quot;, &quot;Jones&quot;, &quot;+34 611 111 111&quot;, &quot;mary@example.com&quot;, &quot;Getafe, Spain&quot;, today);</span>
+<span class="fc" id="L178">        Vehicle renault = vehicle(mary, &quot;9012GHJ&quot;, &quot;Renault&quot;, &quot;Clio&quot;, 2016, 120_300);</span>
+
+        // ---------- Mechanics, linked to their users ----------
+<span class="fc" id="L181">        Mechanic brown = mechanic(&quot;Michael&quot;, &quot;Brown&quot;, Specialty.ENGINE, &quot;45.00&quot;, &quot;engine1&quot;);</span>
+<span class="fc" id="L182">        Mechanic lopez = mechanic(&quot;Sara&quot;, &quot;Lopez&quot;, Specialty.BODYWORK, &quot;40.00&quot;, &quot;body1&quot;);</span>
+<span class="fc" id="L183">        Mechanic ruiz = mechanic(&quot;Ivan&quot;, &quot;Ruiz&quot;, Specialty.ELECTRICAL, &quot;42.00&quot;, &quot;electric1&quot;);</span>
+
+        // ---------- Spare parts (F5); timing belt kit and H7 bulb are below their reorder level ----------
+<span class="fc" id="L186">        SparePart pads = part(&quot;BP-100&quot;, &quot;Brake pads (front)&quot;, &quot;24.90&quot;, 10, 2);</span>
+<span class="fc" id="L187">        SparePart discs = part(&quot;BD-200&quot;, &quot;Brake disc (front)&quot;, &quot;39.50&quot;, 6, 2);</span>
+<span class="fc" id="L188">        SparePart oilFilter = part(&quot;OF-300&quot;, &quot;Oil filter&quot;, &quot;9.90&quot;, 15, 4);</span>
+<span class="fc" id="L189">        SparePart oil = part(&quot;EO-530&quot;, &quot;Engine oil 5W-30 (1 L)&quot;, &quot;8.50&quot;, 40, 10);</span>
+<span class="fc" id="L190">        part(&quot;AF-400&quot;, &quot;Air filter&quot;, &quot;14.20&quot;, 8, 3);</span>
+<span class="fc" id="L191">        SparePart plugs = part(&quot;SP-500&quot;, &quot;Spark plug&quot;, &quot;7.80&quot;, 24, 8);</span>
+<span class="fc" id="L192">        part(&quot;TB-600&quot;, &quot;Timing belt kit&quot;, &quot;129.00&quot;, 1, 2);</span>
+<span class="fc" id="L193">        SparePart paint = part(&quot;PT-700&quot;, &quot;Touch-up paint (silver)&quot;, &quot;18.60&quot;, 5, 2);</span>
+<span class="fc" id="L194">        SparePart mirror = part(&quot;MC-800&quot;, &quot;Wing mirror cover (left)&quot;, &quot;32.40&quot;, 3, 1);</span>
+<span class="fc" id="L195">        part(&quot;HB-900&quot;, &quot;Headlight bulb H7&quot;, &quot;6.95&quot;, 2, 4);</span>
+<span class="fc" id="L196">        part(&quot;BT-170&quot;, &quot;Battery 70 Ah&quot;, &quot;98.00&quot;, 4, 2);</span>
+
+        // ---------- Appointments (F3): today and tomorrow, so the dashboard and reminders show them ----------
+<span class="fc" id="L199">        Appointment seatVisit = appointment(john, seat, brown, today.atTime(9, 0), 60, AppointmentType.REPAIR,</span>
+                &quot;Grinding noise when braking; dent in rear bumper&quot;, AppointmentStatus.CONFIRMED);
+<span class="fc" id="L201">        appointment(mary, renault, ruiz, today.atTime(11, 30), 45, AppointmentType.DIAGNOSIS,</span>
+                &quot;Car does not start in the morning&quot;, AppointmentStatus.CONFIRMED);
+<span class="fc" id="L203">        appointment(john, toyota, lopez, today.plusDays(1).atTime(10, 0), 30, AppointmentType.INSPECTION,</span>
+                &quot;Check paint after mirror replacement&quot;, AppointmentStatus.PENDING);
+
+        // ---------- RO-1001: Seat, IN_PROGRESS, engine + bodywork jobs ----------
+<span class="fc" id="L207">        RepairOrder inProgress = new RepairOrder(seat, &quot;Grinding noise when braking and dent in rear bumper&quot;,</span>
+                now, &quot;reception1&quot;);
+<span class="fc" id="L209">        inProgress.linkAppointment(seatVisit);</span>
+<span class="fc" id="L210">        EngineJob brakes = job(inProgress, new EngineJob(&quot;Replace front brake pads and discs&quot;,</span>
+                new BigDecimal(&quot;2.00&quot;), &quot;Brakes&quot;), brown);
+<span class="fc" id="L212">        BodyworkJob bumper = job(inProgress, new BodyworkJob(&quot;Repair dent on rear bumper&quot;,</span>
+                new BigDecimal(&quot;3.00&quot;), &quot;Rear bumper&quot;, true), lopez);
+<span class="fc" id="L214">        save(inProgress);</span>
+<span class="fc" id="L215">        List&lt;PartUsage&gt; inProgressParts = List.of(</span>
+<span class="fc" id="L216">                usage(brakes, pads, 1, now), usage(brakes, discs, 2, now), usage(bumper, paint, 1, now));</span>
+<span class="fc" id="L217">        approveQuote(inProgress, inProgressParts, now);</span>
+<span class="fc" id="L218">        inProgress.changeStatus(RepairOrderStatus.IN_PROGRESS, now);</span>
+<span class="fc" id="L219">        brakes.logWork(brown, new BigDecimal(&quot;1.50&quot;), today, &quot;Old pads removed, discs scored&quot;, now, &quot;engine1&quot;);</span>
+
+        // ---------- RO-1002: Toyota, completed and INVOICED, partly paid ----------
+<span class="fc" id="L222">        RepairOrder invoiced = new RepairOrder(toyota, &quot;Oil service due; left wing mirror cover broken&quot;,</span>
+                now, &quot;reception1&quot;);
+<span class="fc" id="L224">        EngineJob service = job(invoiced, new EngineJob(&quot;Oil service and spark plugs&quot;,</span>
+                new BigDecimal(&quot;3.00&quot;), &quot;Engine oil system&quot;), brown);
+<span class="fc" id="L226">        BodyworkJob mirrorJob = job(invoiced, new BodyworkJob(&quot;Replace left wing mirror cover&quot;,</span>
+                new BigDecimal(&quot;1.00&quot;), &quot;Left wing mirror&quot;, false), lopez);
+<span class="fc" id="L228">        save(invoiced);</span>
+<span class="fc" id="L229">        List&lt;PartUsage&gt; invoicedParts = List.of(usage(service, oil, 4, now), usage(service, oilFilter, 1, now),</span>
+<span class="fc" id="L230">                usage(service, plugs, 4, now), usage(mirrorJob, mirror, 1, now));</span>
+<span class="fc" id="L231">        approveQuote(invoiced, invoicedParts, now);</span>
+<span class="fc" id="L232">        invoiced.changeStatus(RepairOrderStatus.IN_PROGRESS, now);</span>
+<span class="fc" id="L233">        service.logWork(brown, new BigDecimal(&quot;3.00&quot;), today, null, now, &quot;engine1&quot;);</span>
+<span class="fc" id="L234">        mirrorJob.logWork(lopez, new BigDecimal(&quot;1.00&quot;), today, null, now, &quot;body1&quot;);</span>
+<span class="fc" id="L235">        invoicedParts.forEach(usage -&gt; usage.consume(now));</span>
+<span class="fc" id="L236">        service.markCompleted();</span>
+<span class="fc" id="L237">        mirrorJob.markCompleted();</span>
+<span class="fc" id="L238">        invoiced.changeStatus(RepairOrderStatus.COMPLETED, now);</span>
+<span class="fc" id="L239">        invoiceAndPay(invoiced, invoicedParts, new BigDecimal(&quot;200.00&quot;), now);</span>
+<span class="fc" id="L240">    }</span>
+
+    // ---------- Builders: save, then give the business code from the database ID ----------
+
+    private Customer customer(String first, String last, String phone, String email, String address, LocalDate since) {
+<span class="fc" id="L245">        Customer customer = customers.save(new Customer(first, last, phone, email, address, since));</span>
+<span class="fc" id="L246">        customer.assignCode(BusinessCode.CUSTOMER.format(customer.getId()));</span>
+<span class="fc" id="L247">        return customer;</span>
+    }
+
+    private Vehicle vehicle(Customer owner, String plate, String brand, String model, int year, int km) {
+<span class="fc" id="L251">        Vehicle vehicle = vehicles.save(new Vehicle(owner, plate, brand, model, year, km, null));</span>
+<span class="fc" id="L252">        vehicle.assignCode(BusinessCode.VEHICLE.format(vehicle.getId()));</span>
+<span class="fc" id="L253">        return vehicle;</span>
+    }
+
+    private Mechanic mechanic(String first, String last, Specialty specialty, String rate, String username) {
+<span class="fc" id="L257">        Mechanic mechanic = mechanics.save(new Mechanic(first, last, specialty, new BigDecimal(rate)));</span>
+<span class="fc" id="L258">        mechanic.assignCode(BusinessCode.MECHANIC.format(mechanic.getId()));</span>
+<span class="fc" id="L259">        mechanic.linkUser(users.findByUsername(username).orElseThrow());</span>
+<span class="fc" id="L260">        return mechanic;</span>
+    }
+
+    private SparePart part(String number, String name, String price, int stock, int reorderLevel) {
+<span class="fc" id="L264">        SparePart part = parts.save(new SparePart(number, name, new BigDecimal(price), stock, reorderLevel));</span>
+<span class="fc" id="L265">        part.assignCode(BusinessCode.SPARE_PART.format(part.getId()));</span>
+<span class="fc" id="L266">        return part;</span>
+    }
+
+    private Appointment appointment(Customer customer, Vehicle vehicle, Mechanic mechanic, LocalDateTime start,
+                                    int minutes, AppointmentType type, String notes, AppointmentStatus status) {
+<span class="fc" id="L271">        Appointment appointment = appointments.save(</span>
+                new Appointment(customer, vehicle, mechanic, start, minutes, type, notes));
+<span class="fc" id="L273">        appointment.assignCode(BusinessCode.APPOINTMENT.format(appointment.getId()));</span>
+<span class="fc bfc" id="L274" title="All 2 branches covered.">        if (status != AppointmentStatus.PENDING) {</span>
+<span class="fc" id="L275">            appointment.changeStatus(status);</span>
+        }
+<span class="fc" id="L277">        return appointment;</span>
+    }
+
+    /** Saved once, after its jobs were added, so the jobs are saved with it (cascade). */
+    private void save(RepairOrder order) {
+<span class="fc" id="L282">        orders.save(order);</span>
+<span class="fc" id="L283">        order.assignCode(BusinessCode.REPAIR_ORDER.format(order.getId()));</span>
+<span class="fc" id="L284">        auditService.recordCreation(&quot;RepairOrder&quot;, order.getCode(), &quot;reception1&quot;);</span>
+<span class="fc" id="L285">    }</span>
+
+    private static &lt;J extends RepairJob&gt; J job(RepairOrder order, J job, Mechanic mechanic) {
+<span class="fc" id="L288">        order.addJob(job);</span>
+<span class="fc" id="L289">        job.assignMechanic(mechanic);</span>
+<span class="fc" id="L290">        return job;</span>
+    }
+
+    private PartUsage usage(RepairJob job, SparePart part, int quantity, LocalDateTime now) {
+<span class="fc" id="L294">        return partUsages.save(new PartUsage(job, part, quantity, now, &quot;parts1&quot;));</span>
+    }
+
+    /** Quote = estimated labour + planned parts, sent and approved; the parts are reserved (as QuoteService does). */
+    private void approveQuote(RepairOrder order, List&lt;PartUsage&gt; usages, LocalDateTime now) {
+<span class="fc" id="L299">        Quote quote = quotes.save(new Quote(order, calculator.estimatedLabour(order),</span>
+<span class="fc" id="L300">                calculator.estimatedParts(usages), now, &quot;reception1&quot;));</span>
+<span class="fc" id="L301">        quote.assignCode(BusinessCode.QUOTE.format(quote.getId()));</span>
+<span class="fc" id="L302">        auditService.recordCreation(&quot;Quote&quot;, quote.getCode(), &quot;reception1&quot;);</span>
+<span class="fc" id="L303">        quote.send(now);</span>
+<span class="fc" id="L304">        order.changeStatus(RepairOrderStatus.QUOTED, now);</span>
+<span class="fc" id="L305">        quote.approve(now, &quot;reception1&quot;);</span>
+<span class="fc" id="L306">        auditService.record(&quot;Quote&quot;, quote.getCode(), AuditAction.APPROVED, &quot;status&quot;, &quot;SENT&quot;, &quot;APPROVED&quot;, &quot;reception1&quot;);</span>
+<span class="fc" id="L307">        order.changeStatus(RepairOrderStatus.APPROVED, now);</span>
+<span class="fc" id="L308">        usages.forEach(usage -&gt; usage.reserve(now));</span>
+<span class="fc" id="L309">    }</span>
+
+    /** Invoice of the actual costs and one payment (as InvoiceService and PaymentService do). */
+    private void invoiceAndPay(RepairOrder order, List&lt;PartUsage&gt; usages, BigDecimal paid, LocalDateTime now) {
+<span class="fc" id="L313">        Quote quote = quotes.findByRepairOrder_IdOrderByIdDesc(order.getId()).get(0);</span>
+<span class="fc" id="L314">        Invoice invoice = invoices.save(new Invoice(order, quote, calculator.actualLabour(order),</span>
+<span class="fc" id="L315">                calculator.actualParts(usages), false, now, &quot;finance1&quot;));</span>
+<span class="fc" id="L316">        invoice.assignCode(BusinessCode.INVOICE.format(invoice.getId()));</span>
+<span class="fc" id="L317">        auditService.recordCreation(&quot;Invoice&quot;, invoice.getCode(), &quot;finance1&quot;);</span>
+<span class="fc" id="L318">        order.changeStatus(RepairOrderStatus.INVOICED, now);</span>
+<span class="fc" id="L319">        auditService.recordStatusChange(&quot;RepairOrder&quot;, order.getCode(), RepairOrderStatus.COMPLETED,</span>
+                RepairOrderStatus.INVOICED, &quot;finance1&quot;);
+
+<span class="fc" id="L322">        invoice.registerPayment(paid, PaymentMethod.CARD, null, now, &quot;finance1&quot;);</span>
+<span class="fc" id="L323">        invoices.saveAndFlush(invoice);</span>
+<span class="fc bfc" id="L324" title="All 2 branches covered.">        for (Payment payment : invoice.getPayments()) {</span>
+<span class="fc" id="L325">            payment.assignCode(BusinessCode.PAYMENT.format(payment.getId()));</span>
+<span class="fc" id="L326">            auditService.recordCreation(&quot;Payment&quot;, payment.getCode(), &quot;finance1&quot;);</span>
+<span class="fc" id="L327">        }</span>
+<span class="fc" id="L328">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

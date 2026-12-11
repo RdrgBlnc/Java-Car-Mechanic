@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificationDispatcher.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service.notification</a> &gt; <span class="el_source">NotificationDispatcher.java</span></div><h1>NotificationDispatcher.java</h1><pre class="source lang-java linenums">package com.carworkshop.service.notification;
+
+import com.carworkshop.repository.NotificationLogRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+/**
+ * Sends one notification through every {@link NotificationSender}, at most once.
+ *
+ * &lt;ul&gt;
+ *   &lt;li&gt;Duplicates: if notification_log already has the same (type, referenceCode), nothing is sent.
+ *       The unique constraint on that table is the final guarantee.&lt;/li&gt;
+ *   &lt;li&gt;Order: DbLogSender first, then the others. Once the log row exists the notification counts as sent,
+ *       so a later run never sends it again (at most once, rather than spamming the customer).&lt;/li&gt;
+ *   &lt;li&gt;Failures: a sender that throws is logged and skipped; the other senders still run.&lt;/li&gt;
+ *   &lt;li&gt;Own transaction (REQUIRES_NEW): a notification problem can never roll back the caller's work,
+ *       e.g. completing a repair order.&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+@Service
+public class NotificationDispatcher {
+
+<span class="fc" id="L28">    private static final Logger log = LoggerFactory.getLogger(NotificationDispatcher.class);</span>
+
+    private final List&lt;NotificationSender&gt; senders;
+    private final NotificationLogRepository notificationLogRepository;
+
+    /** Spring injects every NotificationSender bean, sorted by @Order. */
+<span class="fc" id="L34">    public NotificationDispatcher(List&lt;NotificationSender&gt; senders, NotificationLogRepository notificationLogRepository) {</span>
+<span class="fc" id="L35">        this.senders = List.copyOf(senders);</span>
+<span class="fc" id="L36">        this.notificationLogRepository = notificationLogRepository;</span>
+<span class="fc" id="L37">    }</span>
+
+    /** @return true if it was sent now, false if it had already been sent before. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean dispatch(Notification notification) {
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (alreadySent(notification)) {</span>
+<span class="fc" id="L43">            log.debug(&quot;{} for {} already sent, skipping&quot;, notification.type(), notification.referenceCode());</span>
+<span class="fc" id="L44">            return false;</span>
+        }
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        for (NotificationSender sender : senders) {</span>
+            try {
+<span class="fc" id="L48">                sender.send(notification);</span>
+<span class="fc" id="L49">            } catch (RuntimeException ex) {</span>
+<span class="fc" id="L50">                log.error(&quot;Sending {} for {} through {} failed: {}&quot;, notification.type(),</span>
+<span class="fc" id="L51">                        notification.referenceCode(), sender.channel(), ex.getMessage());</span>
+<span class="fc" id="L52">            }</span>
+<span class="fc" id="L53">        }</span>
+<span class="fc" id="L54">        return true;</span>
+    }
+
+    @Transactional(readOnly = true)
+    public boolean alreadySent(Notification notification) {
+<span class="fc" id="L59">        return notificationLogRepository.existsByTypeAndReferenceCode(notification.type(), notification.referenceCode());</span>
+    }
+
+    public List&lt;String&gt; channels() {
+<span class="fc" id="L63">        return senders.stream().map(NotificationSender::channel).toList();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

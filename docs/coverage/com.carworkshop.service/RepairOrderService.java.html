@@ -1,0 +1,405 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RepairOrderService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service</a> &gt; <span class="el_source">RepairOrderService.java</span></div><h1>RepairOrderService.java</h1><pre class="source lang-java linenums">package com.carworkshop.service;
+
+import com.carworkshop.dto.request.RepairJobRequest;
+import com.carworkshop.dto.request.RepairJobUpdateRequest;
+import com.carworkshop.dto.request.RepairOrderRequest;
+import com.carworkshop.dto.request.WorkLogRequest;
+import com.carworkshop.exception.ActiveRepairOrderExistsException;
+import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.exception.RepairJobNotFoundException;
+import com.carworkshop.exception.RepairOrderNotFoundException;
+import com.carworkshop.exception.UnauthorizedActionException;
+import com.carworkshop.model.AppUser;
+import com.carworkshop.model.Appointment;
+import com.carworkshop.model.BodyworkJob;
+import com.carworkshop.model.BusinessCode;
+import com.carworkshop.model.ElectricalJob;
+import com.carworkshop.model.EngineJob;
+import com.carworkshop.model.Mechanic;
+import com.carworkshop.model.RepairJob;
+import com.carworkshop.model.RepairOrder;
+import com.carworkshop.model.Vehicle;
+import com.carworkshop.model.WorkLog;
+import com.carworkshop.model.enums.AuditAction;
+import com.carworkshop.model.enums.RepairOrderStatus;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.repository.RepairJobRepository;
+import com.carworkshop.repository.RepairOrderRepository;
+import com.carworkshop.repository.WorkLogRepository;
+import com.carworkshop.security.AccessPolicy;
+import com.carworkshop.service.event.RepairJobRemoving;
+import com.carworkshop.service.event.RepairOrderStatusChanged;
+import com.carworkshop.service.notification.NotificationService;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * F2: open a repair order for a vehicle, add jobs, assign mechanics, log hours.
+ *
+ * Every change checks the current user through {@link AccessPolicy} and is written to the audit log.
+ * The business rules themselves (specialty of assigned mechanics, when hours can be logged...)
+ * live in the entities, so they hold whoever calls them.
+ *
+ * Locking (F8): editing the order itself (status, jobs list, mechanics) takes the lock on the order;
+ * editing one job (details, complete, re-open) takes the lock on that job. Logging hours only checks
+ * that nobody else is editing the job, so several mechanics can log hours on a shared job.
+ * Locks are taken after the permission check, so a user who may not edit never blocks a record.
+ *
+ * Events: after every status change a {@link RepairOrderStatusChanged} is published, and before a job is
+ * removed a {@link RepairJobRemoving}, so other modules (parts, billing) can react without this class
+ * depending on them.
+ */
+@Service
+@Transactional
+public class RepairOrderService {
+
+    static final String ENTITY_TYPE = &quot;RepairOrder&quot;;
+    static final String JOB_ENTITY_TYPE = &quot;RepairJob&quot;;
+
+    /** Lock record types (RecordLock.recordType). */
+    public static final String ORDER_LOCK = &quot;RepairOrder&quot;;
+    public static final String JOB_LOCK = &quot;RepairJob&quot;;
+
+    /** Orders that still occupy the vehicle: a second one cannot be opened. */
+<span class="fc" id="L73">    static final Set&lt;RepairOrderStatus&gt; ACTIVE_STATUSES = EnumSet.of(</span>
+            RepairOrderStatus.OPEN, RepairOrderStatus.QUOTED,
+            RepairOrderStatus.APPROVED, RepairOrderStatus.IN_PROGRESS);
+
+    /** Set by invoicing and payments (Person C) through {@link #transition}, not by the status endpoint. */
+<span class="fc" id="L78">    static final Set&lt;RepairOrderStatus&gt; SET_BY_BILLING = EnumSet.of(</span>
+            RepairOrderStatus.INVOICED, RepairOrderStatus.CLOSED);
+
+    private final RepairOrderRepository repairOrderRepository;
+    private final RepairJobRepository repairJobRepository;
+    private final WorkLogRepository workLogRepository;
+    private final VehicleService vehicleService;
+    private final MechanicService mechanicService;
+    private final AppointmentService appointmentService;
+    private final AuditService auditService;
+    private final AccessPolicy accessPolicy;
+    private final RecordLockService lockService;
+    private final NotificationService notificationService;
+    private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
+
+    public RepairOrderService(RepairOrderRepository repairOrderRepository, RepairJobRepository repairJobRepository,
+                              WorkLogRepository workLogRepository, VehicleService vehicleService,
+                              MechanicService mechanicService, AppointmentService appointmentService,
+                              AuditService auditService, AccessPolicy accessPolicy,
+                              RecordLockService lockService, NotificationService notificationService,
+<span class="fc" id="L99">                              ApplicationEventPublisher eventPublisher, Clock clock) {</span>
+<span class="fc" id="L100">        this.repairOrderRepository = repairOrderRepository;</span>
+<span class="fc" id="L101">        this.repairJobRepository = repairJobRepository;</span>
+<span class="fc" id="L102">        this.workLogRepository = workLogRepository;</span>
+<span class="fc" id="L103">        this.vehicleService = vehicleService;</span>
+<span class="fc" id="L104">        this.mechanicService = mechanicService;</span>
+<span class="fc" id="L105">        this.appointmentService = appointmentService;</span>
+<span class="fc" id="L106">        this.auditService = auditService;</span>
+<span class="fc" id="L107">        this.accessPolicy = accessPolicy;</span>
+<span class="fc" id="L108">        this.lockService = lockService;</span>
+<span class="fc" id="L109">        this.notificationService = notificationService;</span>
+<span class="fc" id="L110">        this.eventPublisher = eventPublisher;</span>
+<span class="fc" id="L111">        this.clock = clock;</span>
+<span class="fc" id="L112">    }</span>
+
+    // ---------- Orders ----------
+
+    public RepairOrder openOrder(RepairOrderRequest request) {
+<span class="fc" id="L117">        AppUser user = accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);</span>
+<span class="fc" id="L118">        Vehicle vehicle = vehicleService.getVehicle(request.vehicleCode());</span>
+<span class="fc" id="L119">        repairOrderRepository.findFirstByVehicle_IdAndStatusIn(vehicle.getId(), ACTIVE_STATUSES)</span>
+<span class="fc" id="L120">                .ifPresent(existing -&gt; {</span>
+<span class="fc" id="L121">                    throw new ActiveRepairOrderExistsException(vehicle.getCode(), existing.getCode());</span>
+                });
+
+<span class="fc" id="L124">        RepairOrder order = new RepairOrder(vehicle, request.problemDescription(), now(), user.getUsername());</span>
+<span class="pc bpc" id="L125" title="1 of 4 branches missed.">        if (request.appointmentCode() != null &amp;&amp; !request.appointmentCode().isBlank()) {</span>
+<span class="fc" id="L126">            Appointment appointment = appointmentService.getAppointment(request.appointmentCode().trim());</span>
+<span class="fc" id="L127">            order.linkAppointment(appointment);</span>
+        }
+
+<span class="fc" id="L130">        RepairOrder saved = repairOrderRepository.save(order);</span>
+<span class="fc" id="L131">        saved.assignCode(BusinessCode.REPAIR_ORDER.format(saved.getId()));</span>
+<span class="fc" id="L132">        auditService.recordCreation(ENTITY_TYPE, saved.getCode(), user.getUsername());</span>
+<span class="fc" id="L133">        return saved;</span>
+    }
+
+    @Transactional(readOnly = true)
+    public RepairOrder getOrder(String code) {
+<span class="fc" id="L138">        return repairOrderRepository.findByCode(code)</span>
+<span class="fc" id="L139">                .orElseThrow(() -&gt; new RepairOrderNotFoundException(code));</span>
+    }
+
+    /** Filters are optional and used in this order of priority: vehicle, customer, mechanic, status. */
+    @Transactional(readOnly = true)
+    public List&lt;RepairOrder&gt; findOrders(String vehicleCode, String customerCode, String mechanicCode,
+                                        RepairOrderStatus status) {
+<span class="fc bfc" id="L146" title="All 2 branches covered.">        if (hasText(vehicleCode)) {</span>
+<span class="fc" id="L147">            return repairOrderRepository.findByVehicle_CodeOrderByOpenedAtDesc(vehicleCode.trim());</span>
+        }
+<span class="fc bfc" id="L149" title="All 2 branches covered.">        if (hasText(customerCode)) {</span>
+<span class="fc" id="L150">            return repairOrderRepository.findByVehicle_Customer_CodeOrderByOpenedAtDesc(customerCode.trim());</span>
+        }
+<span class="fc bfc" id="L152" title="All 2 branches covered.">        if (hasText(mechanicCode)) {</span>
+<span class="fc" id="L153">            return repairOrderRepository.findDistinctByJobs_Mechanics_CodeOrderByOpenedAtDesc(mechanicCode.trim());</span>
+        }
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        if (status != null) {</span>
+<span class="fc" id="L156">            return repairOrderRepository.findByStatusOrderByOpenedAtAsc(status);</span>
+        }
+<span class="fc" id="L158">        return repairOrderRepository.findByStatusInOrderByOpenedAtAsc(ACTIVE_STATUSES);</span>
+    }
+
+    /**
+     * Status change from the API.
+     * IN_PROGRESS / COMPLETED: reception, admin, or a mechanic assigned to the order.
+     * Other statuses: reception or admin. INVOICED and CLOSED are set by invoicing/payments.
+     */
+    public RepairOrder changeStatus(String code, RepairOrderStatus target) {
+<span class="pc bpc" id="L167" title="1 of 2 branches missed.">        if (target == null) {</span>
+<span class="nc" id="L168">            throw new InvalidRequestException(&quot;Status is required&quot;);</span>
+        }
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        if (SET_BY_BILLING.contains(target)) {</span>
+<span class="fc" id="L171">            throw new InvalidRequestException(&quot;Status &quot; + target</span>
+                    + &quot; is set automatically by invoicing and payments&quot;);
+        }
+<span class="fc" id="L174">        RepairOrder order = getOrder(code);</span>
+<span class="fc bfc" id="L175" title="All 4 branches covered.">        boolean workStatus = target == RepairOrderStatus.IN_PROGRESS || target == RepairOrderStatus.COMPLETED;</span>
+<span class="fc" id="L176">        AppUser user = accessPolicy.requireCurrentUser();</span>
+<span class="fc bfc" id="L177" title="All 4 branches covered.">        if (workStatus &amp;&amp; user.hasRole(UserRole.MECHANIC)) {</span>
+<span class="fc" id="L178">            Mechanic mechanic = accessPolicy.requireCurrentMechanic();</span>
+<span class="fc" id="L179">            boolean assigned = order.getJobs().stream().anyMatch(job -&gt; job.isAssigned(mechanic));</span>
+<span class="fc bfc" id="L180" title="All 2 branches covered.">            if (!assigned) {</span>
+<span class="fc" id="L181">                throw new UnauthorizedActionException(&quot;Mechanic &quot; + mechanic.getCode()</span>
+                        + &quot; is not assigned to repair order &quot; + code);
+            }
+<span class="fc" id="L184">        } else {</span>
+<span class="fc" id="L185">            accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);</span>
+        }
+<span class="fc" id="L187">        lockService.acquireFor(ORDER_LOCK, code, user.getUsername());</span>
+<span class="fc" id="L188">        return transition(order, target, user.getUsername());</span>
+    }
+
+    /**
+     * For other services (quotes, invoices, payments): changes the status without the API role checks
+     * and without taking the lock. The life-cycle rules of {@link RepairOrderStatus} still apply.
+     */
+    public RepairOrder transition(RepairOrder order, RepairOrderStatus target, String performedBy) {
+<span class="fc" id="L196">        RepairOrderStatus previous = order.getStatus();</span>
+<span class="fc" id="L197">        order.changeStatus(target, now());</span>
+<span class="fc" id="L198">        auditService.recordStatusChange(ENTITY_TYPE, order.getCode(), previous, target, performedBy);</span>
+<span class="fc" id="L199">        eventPublisher.publishEvent(new RepairOrderStatusChanged(order, previous, target, performedBy));</span>
+<span class="fc bfc" id="L200" title="All 2 branches covered.">        if (target == RepairOrderStatus.COMPLETED) {</span>
+<span class="fc" id="L201">            notificationService.notifyCarReady(order); // F4: never throws</span>
+        }
+<span class="fc" id="L203">        return order;</span>
+    }
+
+    // ---------- Jobs ----------
+
+    public RepairJob addJob(String orderCode, RepairJobRequest request) {
+<span class="fc" id="L209">        RepairOrder order = getOrder(orderCode);</span>
+<span class="fc" id="L210">        RepairJob job = buildJob(request);</span>
+<span class="fc" id="L211">        AppUser user = accessPolicy.requireCanEditJob(job, UserRole.RECEPTIONIST, UserRole.ADMIN);</span>
+<span class="fc" id="L212">        lockService.acquireFor(ORDER_LOCK, orderCode, user.getUsername());</span>
+<span class="fc" id="L213">        order.addJob(job);</span>
+<span class="fc" id="L214">        RepairJob saved = repairJobRepository.save(job);</span>
+<span class="fc" id="L215">        auditService.record(ENTITY_TYPE, orderCode, AuditAction.UPDATED, &quot;jobs&quot;, null,</span>
+<span class="fc" id="L216">                describe(saved), user.getUsername());</span>
+<span class="fc" id="L217">        return saved;</span>
+    }
+
+    public RepairJob updateJob(String orderCode, Long jobId, RepairJobUpdateRequest request) {
+<span class="fc" id="L221">        RepairJob job = getJob(orderCode, jobId);</span>
+<span class="fc" id="L222">        AppUser user = accessPolicy.requireCanEditJob(job, UserRole.ADMIN);</span>
+<span class="fc" id="L223">        lockService.acquireFor(JOB_LOCK, jobRef(job), user.getUsername());</span>
+<span class="fc" id="L224">        String oldDescription = job.getDescription();</span>
+<span class="fc" id="L225">        BigDecimal oldEstimate = job.getEstimatedHours();</span>
+<span class="fc" id="L226">        job.updateDetails(request.description(), request.estimatedHours());</span>
+<span class="fc" id="L227">        String jobRef = jobRef(job);</span>
+<span class="fc" id="L228">        auditService.recordFieldChange(JOB_ENTITY_TYPE, jobRef, &quot;description&quot;, oldDescription,</span>
+<span class="fc" id="L229">                job.getDescription(), user.getUsername());</span>
+<span class="fc" id="L230">        auditService.recordFieldChange(JOB_ENTITY_TYPE, jobRef, &quot;estimatedHours&quot;, oldEstimate,</span>
+<span class="fc" id="L231">                job.getEstimatedHours(), user.getUsername());</span>
+<span class="fc" id="L232">        return job;</span>
+    }
+
+    /**
+     * Removes a job added by mistake (no hours recorded yet). RECEPTIONIST or ADMIN, like adding mechanics.
+     * Takes the order lock, and fails if someone else is editing that job right now.
+     */
+    public void removeJob(String orderCode, Long jobId) {
+<span class="fc" id="L240">        AppUser user = accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);</span>
+<span class="fc" id="L241">        RepairJob job = getJob(orderCode, jobId);</span>
+<span class="fc" id="L242">        String jobRef = jobRef(job);</span>
+<span class="fc" id="L243">        lockService.requireNotLockedByOthers(JOB_LOCK, jobRef, user.getUsername());</span>
+<span class="fc" id="L244">        lockService.acquireFor(ORDER_LOCK, orderCode, user.getUsername());</span>
+<span class="fc" id="L245">        String description = describe(job);</span>
+<span class="fc" id="L246">        eventPublisher.publishEvent(new RepairJobRemoving(job, user.getUsername()));</span>
+<span class="fc" id="L247">        job.getRepairOrder().removeJob(job);</span>
+<span class="fc" id="L248">        auditService.record(ENTITY_TYPE, orderCode, AuditAction.UPDATED, &quot;jobs&quot;, description, null,</span>
+<span class="fc" id="L249">                user.getUsername());</span>
+<span class="fc" id="L250">    }</span>
+
+    public RepairJob assignMechanic(String orderCode, Long jobId, String mechanicCode) {
+<span class="fc" id="L253">        AppUser user = accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);</span>
+<span class="fc" id="L254">        RepairJob job = getJob(orderCode, jobId);</span>
+<span class="fc" id="L255">        Mechanic mechanic = mechanicService.getMechanic(mechanicCode);</span>
+<span class="fc" id="L256">        lockService.acquireFor(ORDER_LOCK, orderCode, user.getUsername());</span>
+<span class="fc" id="L257">        job.assignMechanic(mechanic);</span>
+<span class="fc" id="L258">        auditService.record(JOB_ENTITY_TYPE, jobRef(job), AuditAction.UPDATED, &quot;mechanics&quot;, null,</span>
+<span class="fc" id="L259">                mechanic.getCode(), user.getUsername());</span>
+<span class="fc" id="L260">        return job;</span>
+    }
+
+    public RepairJob unassignMechanic(String orderCode, Long jobId, String mechanicCode) {
+<span class="fc" id="L264">        AppUser user = accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);</span>
+<span class="fc" id="L265">        RepairJob job = getJob(orderCode, jobId);</span>
+<span class="fc" id="L266">        Mechanic mechanic = mechanicService.getMechanic(mechanicCode);</span>
+<span class="fc" id="L267">        lockService.acquireFor(ORDER_LOCK, orderCode, user.getUsername());</span>
+<span class="fc" id="L268">        job.unassignMechanic(mechanic);</span>
+<span class="fc" id="L269">        auditService.record(JOB_ENTITY_TYPE, jobRef(job), AuditAction.UPDATED, &quot;mechanics&quot;,</span>
+<span class="fc" id="L270">                mechanic.getCode(), null, user.getUsername());</span>
+<span class="fc" id="L271">        return job;</span>
+    }
+
+    public RepairJob completeJob(String orderCode, Long jobId) {
+<span class="fc" id="L275">        RepairJob job = getJob(orderCode, jobId);</span>
+<span class="fc" id="L276">        AppUser user = accessPolicy.requireCanEditJob(job, UserRole.ADMIN);</span>
+<span class="fc" id="L277">        lockService.acquireFor(JOB_LOCK, jobRef(job), user.getUsername());</span>
+<span class="fc" id="L278">        job.markCompleted();</span>
+<span class="fc" id="L279">        auditService.record(JOB_ENTITY_TYPE, jobRef(job), AuditAction.STATUS_CHANGED, &quot;completed&quot;,</span>
+<span class="fc" id="L280">                false, true, user.getUsername());</span>
+<span class="fc" id="L281">        return job;</span>
+    }
+
+    public RepairJob reopenJob(String orderCode, Long jobId) {
+<span class="fc" id="L285">        RepairJob job = getJob(orderCode, jobId);</span>
+<span class="fc" id="L286">        AppUser user = accessPolicy.requireCanEditJob(job, UserRole.ADMIN);</span>
+<span class="fc" id="L287">        lockService.acquireFor(JOB_LOCK, jobRef(job), user.getUsername());</span>
+<span class="fc" id="L288">        job.reopen();</span>
+<span class="fc" id="L289">        auditService.record(JOB_ENTITY_TYPE, jobRef(job), AuditAction.STATUS_CHANGED, &quot;completed&quot;,</span>
+<span class="fc" id="L290">                true, false, user.getUsername());</span>
+<span class="fc" id="L291">        return job;</span>
+    }
+
+    @Transactional(readOnly = true)
+    public RepairJob getJob(String orderCode, Long jobId) {
+<span class="fc" id="L296">        return repairJobRepository.findByIdAndRepairOrder_Code(jobId, orderCode)</span>
+<span class="fc" id="L297">                .orElseThrow(() -&gt; {</span>
+<span class="fc" id="L298">                    getOrder(orderCode); // 404 for the order itself if that is what is missing</span>
+<span class="fc" id="L299">                    return new RepairJobNotFoundException(orderCode, jobId);</span>
+                });
+    }
+
+    // ---------- Hours ----------
+
+    /** The current mechanic logs their own hours on a job of their specialty. */
+    public WorkLog logHours(String orderCode, Long jobId, WorkLogRequest request) {
+<span class="fc" id="L307">        RepairJob job = getJob(orderCode, jobId);</span>
+<span class="fc" id="L308">        Mechanic mechanic = accessPolicy.requireCanWorkOn(job);</span>
+<span class="fc" id="L309">        String username = accessPolicy.currentUsername();</span>
+<span class="fc" id="L310">        lockService.requireNotLockedByOthers(JOB_LOCK, jobRef(job), username);</span>
+<span class="fc" id="L311">        LocalDateTime now = now();</span>
+<span class="fc bfc" id="L312" title="All 2 branches covered.">        LocalDate workDate = request.workDate() != null ? request.workDate() : now.toLocalDate();</span>
+
+<span class="fc" id="L314">        WorkLog log = job.logWork(mechanic, request.hours(), workDate, request.notes(), now, username);</span>
+<span class="fc" id="L315">        WorkLog saved = workLogRepository.save(log);</span>
+<span class="fc" id="L316">        auditService.record(JOB_ENTITY_TYPE, jobRef(job), AuditAction.UPDATED, &quot;hours&quot;, null,</span>
+<span class="fc" id="L317">                mechanic.getCode() + &quot; &quot; + saved.getHours().toPlainString() + &quot;h on &quot; + workDate, username);</span>
+<span class="fc" id="L318">        return saved;</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;WorkLog&gt; getWorkLogs(String orderCode) {
+<span class="fc" id="L323">        getOrder(orderCode); // 404 if unknown</span>
+<span class="fc" id="L324">        return workLogRepository.findByJob_RepairOrder_CodeOrderByWorkDateAscIdAsc(orderCode);</span>
+    }
+
+    // ---------- Locks (F8) ----------
+
+    /** Lock status of the order itself, for any user (read-only access is always allowed). */
+    @Transactional(readOnly = true)
+    public RecordLockService.LockStatus getOrderLock(String orderCode) {
+<span class="fc" id="L332">        getOrder(orderCode);</span>
+<span class="fc" id="L333">        return lockService.getStatus(ORDER_LOCK, orderCode);</span>
+    }
+
+    /** Takes the order lock explicitly (&quot;start editing&quot;). Same users who may edit the order. */
+    public RecordLockService.LockStatus lockOrder(String orderCode) {
+<span class="fc" id="L338">        RepairOrder order = getOrder(orderCode);</span>
+<span class="fc" id="L339">        AppUser user = accessPolicy.requireCurrentUser();</span>
+<span class="pc bpc" id="L340" title="1 of 2 branches missed.">        if (user.hasRole(UserRole.MECHANIC)) {</span>
+<span class="fc" id="L341">            Mechanic mechanic = accessPolicy.requireCurrentMechanic();</span>
+<span class="fc bfc" id="L342" title="All 2 branches covered.">            if (order.getJobs().stream().noneMatch(job -&gt; job.isAssigned(mechanic))) {</span>
+<span class="fc" id="L343">                throw new UnauthorizedActionException(&quot;Mechanic &quot; + mechanic.getCode()</span>
+                        + &quot; is not assigned to repair order &quot; + orderCode);
+            }
+<span class="fc" id="L346">        } else {</span>
+<span class="nc" id="L347">            accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);</span>
+        }
+<span class="fc" id="L349">        return lockService.acquire(ORDER_LOCK, orderCode);</span>
+    }
+
+    public void unlockOrder(String orderCode) {
+<span class="fc" id="L353">        getOrder(orderCode);</span>
+<span class="fc" id="L354">        lockService.release(ORDER_LOCK, orderCode);</span>
+<span class="fc" id="L355">    }</span>
+
+    @Transactional(readOnly = true)
+    public RecordLockService.LockStatus getJobLock(String orderCode, Long jobId) {
+<span class="nc" id="L359">        return lockService.getStatus(JOB_LOCK, jobRef(getJob(orderCode, jobId)));</span>
+    }
+
+    /** Takes a job lock explicitly. Same users who may edit the job (B4 specialty rule). */
+    public RecordLockService.LockStatus lockJob(String orderCode, Long jobId) {
+<span class="fc" id="L364">        RepairJob job = getJob(orderCode, jobId);</span>
+<span class="fc" id="L365">        accessPolicy.requireCanEditJob(job, UserRole.ADMIN);</span>
+<span class="fc" id="L366">        return lockService.acquire(JOB_LOCK, jobRef(job));</span>
+    }
+
+    public void unlockJob(String orderCode, Long jobId) {
+<span class="nc" id="L370">        lockService.release(JOB_LOCK, jobRef(getJob(orderCode, jobId)));</span>
+<span class="nc" id="L371">    }</span>
+
+    // ---------- Helpers ----------
+
+    static RepairJob buildJob(RepairJobRequest request) {
+<span class="pc bpc" id="L376" title="1 of 2 branches missed.">        if (request.type() == null) {</span>
+<span class="nc" id="L377">            throw new InvalidRequestException(&quot;Job type is required (ENGINE, BODYWORK or ELECTRICAL)&quot;);</span>
+        }
+<span class="fc bfc" id="L379" title="All 3 branches covered.">        return switch (request.type()) {</span>
+<span class="fc" id="L380">            case ENGINE -&gt; new EngineJob(request.description(), request.estimatedHours(), request.component());</span>
+<span class="fc" id="L381">            case BODYWORK -&gt; new BodyworkJob(request.description(), request.estimatedHours(), request.bodyArea(),</span>
+<span class="fc" id="L382">                    Boolean.TRUE.equals(request.paintRequired()));</span>
+<span class="fc" id="L383">            case ELECTRICAL -&gt; new ElectricalJob(request.description(), request.estimatedHours(),</span>
+<span class="fc" id="L384">                    request.electricalSystem(), request.faultCode());</span>
+        };
+    }
+
+    /** &quot;RO-1001/JOB-7&quot;: how jobs are identified in the audit log. */
+    static String jobRef(RepairJob job) {
+<span class="fc" id="L390">        return job.getRepairOrder().getCode() + &quot;/JOB-&quot; + job.getId();</span>
+    }
+
+    private static String describe(RepairJob job) {
+<span class="fc" id="L394">        return job.getRequiredSpecialty() + &quot; job #&quot; + job.getId() + &quot;: &quot; + job.getDescription();</span>
+    }
+
+    private LocalDateTime now() {
+<span class="fc" id="L398">        return LocalDateTime.now(clock);</span>
+    }
+
+    private static boolean hasText(String value) {
+<span class="pc bpc" id="L402" title="1 of 4 branches missed.">        return value != null &amp;&amp; !value.isBlank();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PercentageRule.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service.pricing</a> &gt; <span class="el_source">PercentageRule.java</span></div><h1>PercentageRule.java</h1><pre class="source lang-java linenums">package com.carworkshop.service.pricing;
+
+import com.carworkshop.exception.InvalidPaymentRuleException;
+import com.carworkshop.model.DomainValidation;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
+/**
+ * Pays a percentage of the eligible amount, e.g. 60% of 180.00 = 108.00 (Appendix F).
+ * The percentage must be greater than 0 and at most 100; it is kept with 2 decimals, so
+ * {@code new PercentageRule(60)} and {@code new PercentageRule(new BigDecimal(&quot;60.00&quot;))} are equal.
+ */
+public record PercentageRule(BigDecimal percentage) implements PaymentRule {
+
+<span class="fc" id="L16">    private static final BigDecimal HUNDRED = new BigDecimal(&quot;100&quot;);</span>
+
+<span class="fc" id="L18">    public PercentageRule {</span>
+<span class="fc bfc" id="L19" title="All 2 branches covered.">        if (percentage == null) {</span>
+<span class="fc" id="L20">            throw new InvalidPaymentRuleException(&quot;Percentage is required&quot;);</span>
+        }
+        // Rounded first, so 0.001 is rejected instead of becoming 0.00
+<span class="fc" id="L23">        percentage = percentage.setScale(2, RoundingMode.HALF_UP);</span>
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        if (percentage.signum() &lt;= 0) {</span>
+<span class="fc" id="L25">            throw new InvalidPaymentRuleException(&quot;Percentage must be greater than 0 (was &quot; + percentage.toPlainString() + &quot;)&quot;);</span>
+        }
+<span class="fc bfc" id="L27" title="All 2 branches covered.">        if (percentage.compareTo(HUNDRED) &gt; 0) {</span>
+<span class="fc" id="L28">            throw new InvalidPaymentRuleException(&quot;Percentage cannot be above 100 (was &quot; + percentage.toPlainString() + &quot;)&quot;);</span>
+        }
+<span class="fc" id="L30">    }</span>
+
+    public PercentageRule(int percentage) {
+<span class="fc" id="L33">        this(BigDecimal.valueOf(percentage));</span>
+<span class="fc" id="L34">    }</span>
+
+    @Override
+    public BigDecimal calculate(BigDecimal eligibleAmount) {
+<span class="fc" id="L38">        BigDecimal amount = DomainValidation.requireNonNegativeAmount(eligibleAmount, &quot;Eligible amount&quot;);</span>
+<span class="fc" id="L39">        return amount.multiply(percentage).divide(HUNDRED, 2, RoundingMode.HALF_UP);</span>
+    }
+
+    @Override
+    public String describe() {
+<span class="fc" id="L44">        return percentage.toPlainString() + &quot;% of the eligible amount&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

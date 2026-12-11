@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FixedFeeRule.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service.pricing</a> &gt; <span class="el_source">FixedFeeRule.java</span></div><h1>FixedFeeRule.java</h1><pre class="source lang-java linenums">package com.carworkshop.service.pricing;
+
+import com.carworkshop.exception.InvalidPaymentRuleException;
+import com.carworkshop.model.DomainValidation;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
+/**
+ * Pays the same fee for every eligible order, whatever it cost, e.g. 50.00 per order.
+ * On a shared order the fee is split between the mechanics by hours (D3).
+ * The fee must be greater than 0; it is kept with 2 decimals.
+ */
+public record FixedFeeRule(BigDecimal fee) implements PaymentRule {
+
+<span class="fc" id="L16">    public FixedFeeRule {</span>
+<span class="fc bfc" id="L17" title="All 2 branches covered.">        if (fee == null) {</span>
+<span class="fc" id="L18">            throw new InvalidPaymentRuleException(&quot;Fee is required&quot;);</span>
+        }
+        // Rounded first, so 0.001 is rejected instead of becoming 0.00
+<span class="fc" id="L21">        fee = fee.setScale(2, RoundingMode.HALF_UP);</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        if (fee.signum() &lt;= 0) {</span>
+<span class="fc" id="L23">            throw new InvalidPaymentRuleException(&quot;Fee must be greater than 0 (was &quot; + fee.toPlainString() + &quot;)&quot;);</span>
+        }
+<span class="fc" id="L25">    }</span>
+
+    @Override
+    public BigDecimal calculate(BigDecimal eligibleAmount) {
+        // The amount does not change the fee, but a negative amount still means a bug upstream.
+<span class="fc" id="L30">        DomainValidation.requireNonNegativeAmount(eligibleAmount, &quot;Eligible amount&quot;);</span>
+<span class="fc" id="L31">        return fee;</span>
+    }
+
+    @Override
+    public String describe() {
+<span class="fc" id="L36">        return &quot;fixed fee of &quot; + fee.toPlainString() + &quot; per order&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

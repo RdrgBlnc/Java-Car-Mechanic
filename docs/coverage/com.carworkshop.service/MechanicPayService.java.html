@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MechanicPayService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service</a> &gt; <span class="el_source">MechanicPayService.java</span></div><h1>MechanicPayService.java</h1><pre class="source lang-java linenums">package com.carworkshop.service;
+
+import com.carworkshop.dto.response.MechanicPayResponse;
+import com.carworkshop.dto.response.MechanicPayStatementResponse;
+import com.carworkshop.dto.response.MechanicPayTotalResponse;
+import com.carworkshop.dto.response.MechanicShareResponse;
+import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.exception.OrderNotEligibleForPaymentException;
+import com.carworkshop.exception.UnauthorizedActionException;
+import com.carworkshop.model.AppUser;
+import com.carworkshop.model.Invoice;
+import com.carworkshop.model.Mechanic;
+import com.carworkshop.model.PaymentRuleSetting;
+import com.carworkshop.model.RepairJob;
+import com.carworkshop.model.RepairOrder;
+import com.carworkshop.model.WorkLog;
+import com.carworkshop.model.enums.PaymentRuleType;
+import com.carworkshop.model.enums.RepairOrderStatus;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.repository.InvoiceRepository;
+import com.carworkshop.repository.PaymentRuleSettingRepository;
+import com.carworkshop.repository.RepairOrderRepository;
+import com.carworkshop.security.AccessPolicy;
+import com.carworkshop.service.pricing.PaymentRule;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * F7 mechanic pay.
+ *
+ * &lt;ul&gt;
+ *   &lt;li&gt;&lt;b&gt;Eligible orders&lt;/b&gt;: only orders that are completed &lt;b&gt;and&lt;/b&gt; invoiced (status INVOICED or
+ *       CLOSED, with an invoice). Anything else throws {@link OrderNotEligibleForPaymentException} (422).&lt;/li&gt;
+ *   &lt;li&gt;&lt;b&gt;Eligible amount&lt;/b&gt;: the labour on the invoice (hours x rate, frozen when the invoice was
+ *       issued). Spare parts are not the mechanics' work, so they are not paid on.&lt;/li&gt;
+ *   &lt;li&gt;&lt;b&gt;Rule&lt;/b&gt;: the configured {@link PaymentRule} (percentage or fixed fee) gives the pay for the whole
+ *       order. Finance changes it; every change is audited.&lt;/li&gt;
+ *   &lt;li&gt;&lt;b&gt;Shared orders&lt;/b&gt;: the order's pay is split by each mechanic's share of the logged hours.
+ *       Shares are rounded down to the cent and the cents left over go to the mechanics with most hours,
+ *       so the shares always add up exactly to the order's pay.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * Calculating pay only reads data; nothing is stored, so it is not audited.
+ */
+@Service
+@Transactional(readOnly = true)
+public class MechanicPayService {
+
+    static final String ENTITY_TYPE = &quot;PaymentRule&quot;;
+    static final String RULE_ID = &quot;MECHANIC-PAY&quot;;
+<span class="fc" id="L68">    private static final BigDecimal CENT = new BigDecimal(&quot;0.01&quot;);</span>
+<span class="fc" id="L69">    private static final Set&lt;RepairOrderStatus&gt; INVOICED_STATUSES =</span>
+<span class="fc" id="L70">            EnumSet.of(RepairOrderStatus.INVOICED, RepairOrderStatus.CLOSED);</span>
+<span class="fc" id="L71">    private static final Logger log = LoggerFactory.getLogger(MechanicPayService.class);</span>
+
+    private final RepairOrderService repairOrderService;
+    private final RepairOrderRepository repairOrderRepository;
+    private final InvoiceRepository invoiceRepository;
+    private final PaymentRuleSettingRepository ruleRepository;
+    private final AccessPolicy accessPolicy;
+    private final AuditService auditService;
+    private final Clock clock;
+    private final PaymentRuleType defaultType;
+    private final BigDecimal defaultValue;
+
+    public MechanicPayService(RepairOrderService repairOrderService, RepairOrderRepository repairOrderRepository,
+                              InvoiceRepository invoiceRepository, PaymentRuleSettingRepository ruleRepository,
+                              AccessPolicy accessPolicy, AuditService auditService, Clock clock,
+                              @Value(&quot;${workshop.mechanic-pay.rule-type:PERCENTAGE}&quot;) PaymentRuleType defaultType,
+<span class="fc" id="L87">                              @Value(&quot;${workshop.mechanic-pay.rule-value:60.00}&quot;) BigDecimal defaultValue) {</span>
+<span class="fc" id="L88">        this.repairOrderService = repairOrderService;</span>
+<span class="fc" id="L89">        this.repairOrderRepository = repairOrderRepository;</span>
+<span class="fc" id="L90">        this.invoiceRepository = invoiceRepository;</span>
+<span class="fc" id="L91">        this.ruleRepository = ruleRepository;</span>
+<span class="fc" id="L92">        this.accessPolicy = accessPolicy;</span>
+<span class="fc" id="L93">        this.auditService = auditService;</span>
+<span class="fc" id="L94">        this.clock = clock;</span>
+<span class="fc" id="L95">        defaultType.toRule(defaultValue); // a wrong default stops the application at start-up</span>
+<span class="fc" id="L96">        this.defaultType = defaultType;</span>
+<span class="fc" id="L97">        this.defaultValue = defaultValue;</span>
+<span class="fc" id="L98">    }</span>
+
+    // ---------- The rule ----------
+
+    /** The configured rule, or the default from application.properties (not saved) when nobody changed it. */
+    public PaymentRuleSetting getCurrentRule() {
+<span class="fc" id="L104">        return ruleRepository.findFirstByOrderByIdAsc()</span>
+<span class="fc" id="L105">                .orElseGet(() -&gt; new PaymentRuleSetting(defaultType, defaultValue, now(), AuditService.SYSTEM_USER));</span>
+    }
+
+    /** FINANCE or ADMIN. An invalid value (negative, above 100%) throws InvalidPaymentRuleException (400). */
+    @Transactional
+    public PaymentRuleSetting changeRule(PaymentRuleType type, BigDecimal value) {
+<span class="fc" id="L111">        AppUser user = accessPolicy.requireAnyRole(UserRole.FINANCE, UserRole.ADMIN);</span>
+<span class="fc" id="L112">        PaymentRuleSetting setting = getCurrentRule();</span>
+<span class="fc" id="L113">        String before = setting.describe();</span>
+<span class="fc" id="L114">        setting.change(type, value, now(), user.getUsername());</span>
+<span class="fc" id="L115">        PaymentRuleSetting saved = ruleRepository.save(setting);</span>
+<span class="fc" id="L116">        auditService.recordFieldChange(ENTITY_TYPE, RULE_ID, &quot;rule&quot;, before, saved.describe(), user.getUsername())</span>
+<span class="fc" id="L117">                .ifPresent(entry -&gt; log.info(&quot;Mechanic payment rule changed by {}: {} -&gt; {}&quot;,</span>
+<span class="fc" id="L118">                        user.getUsername(), before, saved.describe()));</span>
+<span class="fc" id="L119">        return saved;</span>
+    }
+
+    // ---------- Pay ----------
+
+    /** Pay for one order, split between its mechanics. FINANCE or ADMIN. */
+    public MechanicPayResponse calculateForOrder(String orderCode) {
+<span class="fc" id="L126">        accessPolicy.requireAnyRole(UserRole.FINANCE, UserRole.ADMIN);</span>
+<span class="fc" id="L127">        RepairOrder order = repairOrderService.getOrder(orderCode);</span>
+<span class="fc" id="L128">        Invoice invoice = requireEligible(order);</span>
+<span class="fc" id="L129">        return payFor(order, invoice, getCurrentRule().toRule());</span>
+    }
+
+    /**
+     * Pay worksheet for the orders completed between {@code from} and {@code to} (both included; default:
+     * this month so far), optionally for one mechanic. FINANCE and ADMIN see everybody; a MECHANIC only
+     * sees their own pay.
+     */
+    public MechanicPayStatementResponse statement(LocalDate from, LocalDate to, String mechanicCode) {
+<span class="fc" id="L138">        AppUser user = accessPolicy.requireAnyRole(UserRole.FINANCE, UserRole.ADMIN, UserRole.MECHANIC);</span>
+<span class="fc" id="L139">        String mechanicFilter = normalizeCode(mechanicCode);</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        if (user.getRole() == UserRole.MECHANIC) {</span>
+<span class="fc" id="L141">            String own = accessPolicy.requireCurrentMechanic().getCode();</span>
+<span class="fc bfc" id="L142" title="All 4 branches covered.">            if (mechanicFilter != null &amp;&amp; !mechanicFilter.equals(own)) {</span>
+<span class="fc" id="L143">                throw new UnauthorizedActionException(&quot;Mechanics can only see their own pay&quot;);</span>
+            }
+<span class="fc" id="L145">            mechanicFilter = own;</span>
+        }
+<span class="fc bfc" id="L147" title="All 2 branches covered.">        LocalDate end = to != null ? to : LocalDate.now(clock);</span>
+<span class="fc bfc" id="L148" title="All 2 branches covered.">        LocalDate start = from != null ? from : end.withDayOfMonth(1);</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">        if (start.isAfter(end)) {</span>
+<span class="fc" id="L150">            throw new InvalidRequestException(&quot;The 'from' date must not be after the 'to' date&quot;);</span>
+        }
+
+<span class="fc" id="L153">        PaymentRuleSetting setting = getCurrentRule();</span>
+<span class="fc" id="L154">        PaymentRule rule = setting.toRule();</span>
+<span class="fc" id="L155">        List&lt;RepairOrder&gt; orders = repairOrderRepository.findByStatusInAndCompletedAtBetweenOrderByCompletedAtAsc(</span>
+<span class="fc" id="L156">                INVOICED_STATUSES, start.atStartOfDay(), end.atTime(LocalTime.MAX));</span>
+
+<span class="fc" id="L158">        List&lt;MechanicPayResponse&gt; lines = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        for (RepairOrder order : orders) {</span>
+<span class="fc" id="L160">            Invoice invoice = invoiceRepository.findByRepairOrder_Id(order.getId()).orElse(null);</span>
+<span class="pc bpc" id="L161" title="1 of 4 branches missed.">            if (invoice == null || order.getTotalHours().signum() == 0) {</span>
+<span class="fc" id="L162">                log.warn(&quot;Repair order {} is {} but has no invoice or no hours: left out of mechanic pay&quot;,</span>
+<span class="fc" id="L163">                        order.getCode(), order.getStatus());</span>
+<span class="fc" id="L164">                continue;</span>
+            }
+<span class="fc" id="L166">            MechanicPayResponse pay = payFor(order, invoice, rule);</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">            if (mechanicFilter != null) {</span>
+<span class="fc" id="L168">                pay = onlyMechanic(pay, mechanicFilter);</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">                if (pay == null) {</span>
+<span class="fc" id="L170">                    continue;</span>
+                }
+            }
+<span class="fc" id="L173">            lines.add(pay);</span>
+<span class="fc" id="L174">        }</span>
+<span class="fc" id="L175">        List&lt;MechanicPayTotalResponse&gt; totals = totalsByMechanic(lines);</span>
+<span class="fc" id="L176">        BigDecimal totalPay = totals.stream().map(MechanicPayTotalResponse::pay)</span>
+<span class="fc" id="L177">                .reduce(CostCalculator.ZERO, BigDecimal::add);</span>
+<span class="fc" id="L178">        return new MechanicPayStatementResponse(start, end, setting.describe(), lines, totals, totalPay);</span>
+    }
+
+    /** Completed and invoiced, with an invoice and logged hours; otherwise 422 with the reason. */
+    Invoice requireEligible(RepairOrder order) {
+<span class="fc" id="L183">        RepairOrderStatus status = order.getStatus();</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">        if (status == RepairOrderStatus.COMPLETED) {</span>
+<span class="fc" id="L185">            throw new OrderNotEligibleForPaymentException(order.getCode(), &quot;it is COMPLETED but not invoiced yet&quot;);</span>
+        }
+<span class="fc bfc" id="L187" title="All 2 branches covered.">        if (!INVOICED_STATUSES.contains(status)) {</span>
+<span class="fc" id="L188">            throw new OrderNotEligibleForPaymentException(order.getCode(),</span>
+                    &quot;it is &quot; + status + &quot;; only completed and invoiced orders are paid&quot;);
+        }
+<span class="fc" id="L191">        Invoice invoice = invoiceRepository.findByRepairOrder_Id(order.getId())</span>
+<span class="fc" id="L192">                .orElseThrow(() -&gt; new OrderNotEligibleForPaymentException(order.getCode(), &quot;it has no invoice&quot;));</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">        if (order.getTotalHours().signum() == 0) {</span>
+<span class="fc" id="L194">            throw new OrderNotEligibleForPaymentException(order.getCode(), &quot;no hours were logged on it&quot;);</span>
+        }
+<span class="fc" id="L196">        return invoice;</span>
+    }
+
+    private MechanicPayResponse payFor(RepairOrder order, Invoice invoice, PaymentRule rule) {
+<span class="fc" id="L200">        BigDecimal eligible = invoice.getLabourAmount();</span>
+<span class="fc" id="L201">        BigDecimal orderPay = rule.calculate(eligible);</span>
+<span class="fc" id="L202">        List&lt;MechanicShareResponse&gt; shares = splitByHours(orderPay, hoursByMechanic(order));</span>
+<span class="fc" id="L203">        return new MechanicPayResponse(order.getCode(), invoice.getCode(), order.getCompletedAt(), eligible,</span>
+<span class="fc" id="L204">                rule.describe(), order.getTotalHours(), orderPay, shares);</span>
+    }
+
+    /** Hours per mechanic over all jobs of the order, keeping the Mechanic for its name. */
+    private static Map&lt;Mechanic, BigDecimal&gt; hoursByMechanic(RepairOrder order) {
+<span class="fc" id="L209">        Map&lt;String, Mechanic&gt; mechanics = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L210">        Map&lt;Mechanic, BigDecimal&gt; hours = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L211" title="All 2 branches covered.">        for (RepairJob job : order.getJobs()) {</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">            for (WorkLog log : job.getWorkLogs()) {</span>
+<span class="fc" id="L213">                Mechanic mechanic = mechanics.computeIfAbsent(log.getMechanic().getCode(), code -&gt; log.getMechanic());</span>
+<span class="fc" id="L214">                hours.merge(mechanic, log.getHours(), BigDecimal::add);</span>
+<span class="fc" id="L215">            }</span>
+<span class="fc" id="L216">        }</span>
+<span class="fc" id="L217">        return hours;</span>
+    }
+
+    /**
+     * Splits {@code pay} by hours. Each share is rounded down to the cent; the cents left over (fewer than
+     * the number of mechanics) go one by one to the mechanics with most hours (then by code), so the
+     * shares add up to exactly {@code pay}. Result: most hours first.
+     */
+    static List&lt;MechanicShareResponse&gt; splitByHours(BigDecimal pay, Map&lt;Mechanic, BigDecimal&gt; hoursByMechanic) {
+<span class="fc" id="L226">        BigDecimal totalHours = hoursByMechanic.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);</span>
+<span class="fc bfc" id="L227" title="All 2 branches covered.">        if (totalHours.signum() &lt;= 0) {</span>
+<span class="fc" id="L228">            throw new IllegalArgumentException(&quot;Cannot split pay without logged hours&quot;);</span>
+        }
+<span class="fc" id="L230">        List&lt;Map.Entry&lt;Mechanic, BigDecimal&gt;&gt; entries = new ArrayList&lt;&gt;(hoursByMechanic.entrySet());</span>
+<span class="fc" id="L231">        entries.sort(Comparator.comparing((Map.Entry&lt;Mechanic, BigDecimal&gt; e) -&gt; e.getValue()).reversed()</span>
+<span class="fc" id="L232">                .thenComparing(e -&gt; e.getKey().getCode()));</span>
+
+<span class="fc" id="L234">        List&lt;BigDecimal&gt; shares = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L235">        BigDecimal distributed = BigDecimal.ZERO;</span>
+<span class="fc bfc" id="L236" title="All 2 branches covered.">        for (Map.Entry&lt;Mechanic, BigDecimal&gt; entry : entries) {</span>
+<span class="fc" id="L237">            BigDecimal share = pay.multiply(entry.getValue()).divide(totalHours, 2, RoundingMode.DOWN);</span>
+<span class="fc" id="L238">            shares.add(share);</span>
+<span class="fc" id="L239">            distributed = distributed.add(share);</span>
+<span class="fc" id="L240">        }</span>
+<span class="fc" id="L241">        int centsLeft = pay.subtract(distributed).divide(CENT, 0, RoundingMode.UNNECESSARY).intValueExact();</span>
+<span class="fc bfc" id="L242" title="All 2 branches covered.">        for (int i = 0; i &lt; centsLeft; i++) {</span>
+<span class="fc" id="L243">            shares.set(i, shares.get(i).add(CENT));</span>
+        }
+
+<span class="fc" id="L246">        List&lt;MechanicShareResponse&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L247" title="All 2 branches covered.">        for (int i = 0; i &lt; entries.size(); i++) {</span>
+<span class="fc" id="L248">            Mechanic mechanic = entries.get(i).getKey();</span>
+<span class="fc" id="L249">            result.add(new MechanicShareResponse(mechanic.getCode(), mechanic.getFullName(),</span>
+<span class="fc" id="L250">                    entries.get(i).getValue().setScale(2, RoundingMode.HALF_UP), shares.get(i)));</span>
+        }
+<span class="fc" id="L252">        return result;</span>
+    }
+
+    /** The same order line with only that mechanic's share, or null when they did not work on it. */
+    private static MechanicPayResponse onlyMechanic(MechanicPayResponse pay, String mechanicCode) {
+<span class="fc" id="L257">        List&lt;MechanicShareResponse&gt; own = pay.shares().stream()</span>
+<span class="fc" id="L258">                .filter(share -&gt; share.mechanicCode().equals(mechanicCode))</span>
+<span class="fc" id="L259">                .toList();</span>
+<span class="fc bfc" id="L260" title="All 2 branches covered.">        if (own.isEmpty()) {</span>
+<span class="fc" id="L261">            return null;</span>
+        }
+<span class="fc" id="L263">        return new MechanicPayResponse(pay.orderCode(), pay.invoiceCode(), pay.completedAt(), pay.eligibleAmount(),</span>
+<span class="fc" id="L264">                pay.rule(), pay.totalHours(), pay.orderPay(), own);</span>
+    }
+
+    private static List&lt;MechanicPayTotalResponse&gt; totalsByMechanic(List&lt;MechanicPayResponse&gt; lines) {
+<span class="fc" id="L268">        Map&lt;String, MechanicPayTotalResponse&gt; totals = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L269" title="All 2 branches covered.">        for (MechanicPayResponse line : lines) {</span>
+<span class="fc bfc" id="L270" title="All 2 branches covered.">            for (MechanicShareResponse share : line.shares()) {</span>
+<span class="fc" id="L271">                totals.merge(share.mechanicCode(),</span>
+<span class="fc" id="L272">                        new MechanicPayTotalResponse(share.mechanicCode(), share.mechanicName(), 1,</span>
+<span class="fc" id="L273">                                share.hours(), share.pay()),</span>
+<span class="fc" id="L274">                        (a, b) -&gt; new MechanicPayTotalResponse(a.mechanicCode(), a.mechanicName(),</span>
+<span class="fc" id="L275">                                a.orders() + b.orders(), a.hours().add(b.hours()), a.pay().add(b.pay())));</span>
+<span class="fc" id="L276">            }</span>
+<span class="fc" id="L277">        }</span>
+<span class="fc" id="L278">        return totals.values().stream()</span>
+<span class="fc" id="L279">                .sorted(Comparator.comparing(MechanicPayTotalResponse::mechanicCode))</span>
+<span class="fc" id="L280">                .toList();</span>
+    }
+
+    private static String normalizeCode(String code) {
+<span class="pc bpc" id="L284" title="1 of 4 branches missed.">        return (code == null || code.isBlank()) ? null : code.trim().toUpperCase(Locale.ROOT);</span>
+    }
+
+    private LocalDateTime now() {
+<span class="fc" id="L288">        return LocalDateTime.now(clock);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CostCalculator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service</a> &gt; <span class="el_source">CostCalculator.java</span></div><h1>CostCalculator.java</h1><pre class="source lang-java linenums">package com.carworkshop.service;
+
+import com.carworkshop.model.DomainValidation;
+import com.carworkshop.model.Mechanic;
+import com.carworkshop.model.PartUsage;
+import com.carworkshop.model.RepairJob;
+import com.carworkshop.model.RepairOrder;
+import com.carworkshop.model.WorkLog;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Collection;
+import java.util.Comparator;
+
+/**
+ * The money rules of F6 in one place, with no database access, so they are easy to unit test.
+ * All amounts are BigDecimal with 2 decimals (HALF_UP); never double.
+ *
+ * &lt;ul&gt;
+ *   &lt;li&gt;Estimated labour = sum over jobs of estimated hours x rate. The rate is the highest hourly rate
+ *       of the mechanics assigned to the job (a safe estimate), or the workshop's default labour rate
+ *       ({@code workshop.default-labour-rate}) when nobody is assigned yet.&lt;/li&gt;
+ *   &lt;li&gt;Estimated parts = sum of PLANNED and RESERVED part lines.&lt;/li&gt;
+ *   &lt;li&gt;Actual labour = sum of every work log's hours x the mechanic's hourly rate ({@link WorkLog#getLabourCost()}).&lt;/li&gt;
+ *   &lt;li&gt;Actual parts = sum of CONSUMED part lines (at the price when they were added).&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+@Component
+public class CostCalculator {
+
+<span class="fc" id="L33">    static final BigDecimal ZERO = new BigDecimal(&quot;0.00&quot;);</span>
+
+    private final BigDecimal defaultLabourRate;
+
+<span class="fc" id="L37">    public CostCalculator(@Value(&quot;${workshop.default-labour-rate:45.00}&quot;) BigDecimal defaultLabourRate) {</span>
+<span class="fc" id="L38">        this.defaultLabourRate = DomainValidation.requirePositiveAmount(defaultLabourRate, &quot;Default labour rate&quot;);</span>
+<span class="fc" id="L39">    }</span>
+
+    public BigDecimal estimatedLabour(RepairOrder order) {
+<span class="fc" id="L42">        return order.getJobs().stream()</span>
+<span class="fc" id="L43">                .map(job -&gt; job.getEstimatedHours().multiply(rateFor(job)))</span>
+<span class="fc" id="L44">                .reduce(ZERO, BigDecimal::add)</span>
+<span class="fc" id="L45">                .setScale(2, RoundingMode.HALF_UP);</span>
+    }
+
+    /** Highest hourly rate of the job's mechanics, or the default rate if none is assigned. */
+    public BigDecimal rateFor(RepairJob job) {
+<span class="fc" id="L50">        return job.getMechanics().stream()</span>
+<span class="fc" id="L51">                .map(Mechanic::getHourlyRate)</span>
+<span class="fc" id="L52">                .max(Comparator.naturalOrder())</span>
+<span class="fc" id="L53">                .orElse(defaultLabourRate);</span>
+    }
+
+    public BigDecimal estimatedParts(Collection&lt;PartUsage&gt; usages) {
+<span class="fc" id="L57">        return usages.stream()</span>
+<span class="fc" id="L58">                .filter(PartUsage::isEstimate)</span>
+<span class="fc" id="L59">                .map(PartUsage::getLineTotal)</span>
+<span class="fc" id="L60">                .reduce(ZERO, BigDecimal::add);</span>
+    }
+
+    public BigDecimal actualLabour(RepairOrder order) {
+<span class="fc" id="L64">        return order.getJobs().stream()</span>
+<span class="fc" id="L65">                .flatMap(job -&gt; job.getWorkLogs().stream())</span>
+<span class="fc" id="L66">                .map(WorkLog::getLabourCost)</span>
+<span class="fc" id="L67">                .reduce(ZERO, BigDecimal::add);</span>
+    }
+
+    public BigDecimal actualParts(Collection&lt;PartUsage&gt; usages) {
+<span class="fc" id="L71">        return usages.stream()</span>
+<span class="fc" id="L72">                .filter(PartUsage::isConsumed)</span>
+<span class="fc" id="L73">                .map(PartUsage::getLineTotal)</span>
+<span class="fc" id="L74">                .reduce(ZERO, BigDecimal::add);</span>
+    }
+
+    public BigDecimal actualTotal(RepairOrder order, Collection&lt;PartUsage&gt; usages) {
+<span class="fc" id="L78">        return actualLabour(order).add(actualParts(usages));</span>
+    }
+
+    public BigDecimal getDefaultLabourRate() {
+<span class="nc" id="L82">        return defaultLabourRate;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

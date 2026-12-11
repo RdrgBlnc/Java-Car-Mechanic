@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AppointmentService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service</a> &gt; <span class="el_source">AppointmentService.java</span></div><h1>AppointmentService.java</h1><pre class="source lang-java linenums">package com.carworkshop.service;
+
+import com.carworkshop.dto.request.AppointmentRequest;
+import com.carworkshop.dto.request.RescheduleRequest;
+import com.carworkshop.exception.AppointmentConflictException;
+import com.carworkshop.exception.AppointmentNotFoundException;
+import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.exception.InvalidStatusTransitionException;
+import com.carworkshop.model.Appointment;
+import com.carworkshop.model.BusinessCode;
+import com.carworkshop.model.Customer;
+import com.carworkshop.model.Mechanic;
+import com.carworkshop.model.Vehicle;
+import com.carworkshop.model.enums.AppointmentStatus;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.repository.AppointmentRepository;
+import com.carworkshop.security.AccessPolicy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * F3: create, reschedule, confirm, cancel, complete appointments.
+ * Main rule: a mechanic cannot have two appointments at the same time.
+ * Reading is open to everybody. Changes: RECEPTIONIST or ADMIN; a MECHANIC may also mark one completed.
+ */
+@Service
+@Transactional
+public class AppointmentService {
+
+    static final String ENTITY_TYPE = &quot;Appointment&quot;;
+
+    /** Statuses that occupy the mechanic's time (PENDING, CONFIRMED). */
+<span class="fc" id="L40">    static final List&lt;AppointmentStatus&gt; ACTIVE_STATUSES = Arrays.stream(AppointmentStatus.values())</span>
+<span class="fc" id="L41">            .filter(AppointmentStatus::blocksTimeSlot)</span>
+<span class="fc" id="L42">            .toList();</span>
+
+    private final AppointmentRepository appointmentRepository;
+    private final CustomerService customerService;
+    private final VehicleService vehicleService;
+    private final MechanicService mechanicService;
+    private final AuditService auditService;
+    private final AccessPolicy accessPolicy;
+    private final Clock clock;
+
+    public AppointmentService(AppointmentRepository appointmentRepository, CustomerService customerService,
+                              VehicleService vehicleService, MechanicService mechanicService,
+<span class="fc" id="L54">                              AuditService auditService, AccessPolicy accessPolicy, Clock clock) {</span>
+<span class="fc" id="L55">        this.appointmentRepository = appointmentRepository;</span>
+<span class="fc" id="L56">        this.customerService = customerService;</span>
+<span class="fc" id="L57">        this.vehicleService = vehicleService;</span>
+<span class="fc" id="L58">        this.mechanicService = mechanicService;</span>
+<span class="fc" id="L59">        this.auditService = auditService;</span>
+<span class="fc" id="L60">        this.accessPolicy = accessPolicy;</span>
+<span class="fc" id="L61">        this.clock = clock;</span>
+<span class="fc" id="L62">    }</span>
+
+    public Appointment bookAppointment(AppointmentRequest request, String performedBy) {
+<span class="fc" id="L65">        requireFrontDesk();</span>
+<span class="fc" id="L66">        Customer customer = customerService.getCustomer(request.customerCode());</span>
+<span class="fc" id="L67">        Vehicle vehicle = vehicleService.getVehicle(request.vehicleCode());</span>
+<span class="fc" id="L68">        Mechanic mechanic = mechanicService.getMechanic(request.mechanicCode());</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        if (!mechanic.isActive()) {</span>
+<span class="fc" id="L70">            throw new InvalidRequestException(&quot;Mechanic &quot; + mechanic.getCode() + &quot; is not active&quot;);</span>
+        }
+<span class="fc" id="L72">        requireFuture(request.startTime());</span>
+
+        // The constructor checks that the vehicle belongs to the customer and the duration is valid
+<span class="fc" id="L75">        Appointment appointment = new Appointment(customer, vehicle, mechanic, request.startTime(),</span>
+<span class="fc" id="L76">                request.durationMinutes(), request.type(), request.notes());</span>
+<span class="fc" id="L77">        ensureNoConflict(mechanic, appointment.getStartTime(), appointment.getEndTime(), null);</span>
+
+<span class="fc" id="L79">        Appointment saved = appointmentRepository.save(appointment);</span>
+<span class="fc" id="L80">        saved.assignCode(BusinessCode.APPOINTMENT.format(saved.getId()));</span>
+<span class="fc" id="L81">        auditService.recordCreation(ENTITY_TYPE, saved.getCode(), performedBy);</span>
+<span class="fc" id="L82">        return saved;</span>
+    }
+
+    public Appointment reschedule(String code, RescheduleRequest request, String performedBy) {
+<span class="fc" id="L86">        requireFrontDesk();</span>
+<span class="fc" id="L87">        Appointment appointment = getAppointment(code);</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        if (!appointment.canBeRescheduled()) {</span>
+<span class="fc" id="L89">            throw new InvalidStatusTransitionException(&quot;Appointment &quot; + code + &quot; is &quot;</span>
+<span class="fc" id="L90">                    + appointment.getStatus() + &quot; and can no longer be rescheduled&quot;);</span>
+        }
+<span class="fc" id="L92">        int duration = Appointment.validateDuration(request.durationMinutes());</span>
+<span class="fc" id="L93">        requireFuture(request.startTime());</span>
+
+<span class="fc" id="L95">        LocalDateTime newStart = request.startTime();</span>
+<span class="fc" id="L96">        LocalDateTime newEnd = newStart.plusMinutes(duration);</span>
+<span class="fc" id="L97">        ensureNoConflict(appointment.getMechanic(), newStart, newEnd, appointment.getId());</span>
+
+<span class="fc" id="L99">        LocalDateTime oldStart = appointment.getStartTime();</span>
+<span class="fc" id="L100">        appointment.reschedule(newStart, duration);</span>
+<span class="fc" id="L101">        auditService.recordFieldChange(ENTITY_TYPE, code, &quot;startTime&quot;, oldStart, newStart, performedBy);</span>
+<span class="fc" id="L102">        return appointment;</span>
+    }
+
+    public Appointment confirm(String code, String performedBy) {
+<span class="fc" id="L106">        requireFrontDesk();</span>
+<span class="fc" id="L107">        return changeStatus(code, AppointmentStatus.CONFIRMED, performedBy);</span>
+    }
+
+    public Appointment cancel(String code, String performedBy) {
+<span class="fc" id="L111">        requireFrontDesk();</span>
+<span class="fc" id="L112">        return changeStatus(code, AppointmentStatus.CANCELLED, performedBy);</span>
+    }
+
+    public Appointment complete(String code, String performedBy) {
+<span class="fc" id="L116">        accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN, UserRole.MECHANIC);</span>
+<span class="nc" id="L117">        return changeStatus(code, AppointmentStatus.COMPLETED, performedBy);</span>
+    }
+
+    public Appointment markMissed(String code, String performedBy) {
+<span class="fc" id="L121">        requireFrontDesk();</span>
+<span class="nc" id="L122">        return changeStatus(code, AppointmentStatus.MISSED, performedBy);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public Appointment getAppointment(String code) {
+<span class="fc" id="L127">        return appointmentRepository.findByCode(code)</span>
+<span class="pc" id="L128">                .orElseThrow(() -&gt; new AppointmentNotFoundException(code));</span>
+    }
+
+    /** One day's appointments (today if date is null), optionally for one mechanic. */
+    @Transactional(readOnly = true)
+    public List&lt;Appointment&gt; getAppointmentsForDay(LocalDate date, String mechanicCode) {
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">        LocalDate day = date != null ? date : LocalDate.now(clock);</span>
+<span class="fc" id="L135">        LocalDateTime from = day.atStartOfDay();</span>
+<span class="fc" id="L136">        LocalDateTime to = day.plusDays(1).atStartOfDay().minusNanos(1);</span>
+<span class="pc bpc" id="L137" title="3 of 4 branches missed.">        if (mechanicCode == null || mechanicCode.isBlank()) {</span>
+<span class="fc" id="L138">            return appointmentRepository.findByStartTimeBetweenOrderByStartTimeAsc(from, to);</span>
+        }
+<span class="nc" id="L140">        return appointmentRepository.findByMechanic_CodeAndStartTimeBetweenOrderByStartTimeAsc(mechanicCode, from, to);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;Appointment&gt; getAppointmentsForCustomer(String customerCode) {
+<span class="fc" id="L145">        customerService.getCustomer(customerCode); // 404 if the customer does not exist</span>
+<span class="fc" id="L146">        return appointmentRepository.findByCustomer_CodeOrderByStartTimeDesc(customerCode);</span>
+    }
+
+    /** For reminders (step B6): pending/confirmed appointments starting between from and to. */
+    @Transactional(readOnly = true)
+    public List&lt;Appointment&gt; getUpcomingActiveAppointments(LocalDateTime from, LocalDateTime to) {
+<span class="nc" id="L152">        return appointmentRepository.findByStatusInAndStartTimeBetween(ACTIVE_STATUSES, from, to);</span>
+    }
+
+    private void requireFrontDesk() {
+<span class="fc" id="L156">        accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);</span>
+<span class="fc" id="L157">    }</span>
+
+    private Appointment changeStatus(String code, AppointmentStatus target, String performedBy) {
+<span class="fc" id="L160">        Appointment appointment = getAppointment(code);</span>
+<span class="fc bfc" id="L161" title="All 4 branches covered.">        boolean needsStarted = target == AppointmentStatus.COMPLETED || target == AppointmentStatus.MISSED;</span>
+<span class="fc bfc" id="L162" title="All 4 branches covered.">        if (needsStarted &amp;&amp; !appointment.hasStarted(LocalDateTime.now(clock))) {</span>
+<span class="fc" id="L163">            throw new InvalidRequestException(&quot;Appointment &quot; + code + &quot; has not started yet, so it cannot be marked &quot;</span>
+                    + target);
+        }
+<span class="fc" id="L166">        AppointmentStatus previous = appointment.getStatus();</span>
+<span class="fc" id="L167">        appointment.changeStatus(target);</span>
+<span class="fc" id="L168">        auditService.recordStatusChange(ENTITY_TYPE, code, previous, target, performedBy);</span>
+<span class="fc" id="L169">        return appointment;</span>
+    }
+
+    /**
+     * Throws if the mechanic has another active appointment that overlaps [start, end).
+     * excludeId: the appointment being rescheduled, so it does not clash with itself.
+     */
+    private void ensureNoConflict(Mechanic mechanic, LocalDateTime start, LocalDateTime end, Long excludeId) {
+<span class="fc" id="L177">        LocalDateTime earliestPossibleStart = start.minusMinutes(Appointment.MAX_DURATION_MINUTES);</span>
+<span class="fc" id="L178">        appointmentRepository</span>
+<span class="fc" id="L179">                .findByMechanic_CodeAndStatusInAndStartTimeBetween(mechanic.getCode(), ACTIVE_STATUSES,</span>
+                        earliestPossibleStart, end)
+<span class="fc" id="L181">                .stream()</span>
+<span class="pc bpc" id="L182" title="1 of 4 branches missed.">                .filter(other -&gt; excludeId == null || !Objects.equals(other.getId(), excludeId))</span>
+<span class="fc" id="L183">                .filter(other -&gt; other.overlapsWith(start, end))</span>
+<span class="fc" id="L184">                .findFirst()</span>
+<span class="fc" id="L185">                .ifPresent(other -&gt; {</span>
+<span class="fc" id="L186">                    throw new AppointmentConflictException(mechanic.getCode(), other.getCode(),</span>
+<span class="fc" id="L187">                            other.getStartTime(), other.getEndTime());</span>
+                });
+<span class="fc" id="L189">    }</span>
+
+    private void requireFuture(LocalDateTime startTime) {
+<span class="pc bpc" id="L192" title="1 of 4 branches missed.">        if (startTime == null || !startTime.isAfter(LocalDateTime.now(clock))) {</span>
+<span class="fc" id="L193">            throw new InvalidRequestException(&quot;Appointment start time must be in the future&quot;);</span>
+        }
+<span class="fc" id="L195">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

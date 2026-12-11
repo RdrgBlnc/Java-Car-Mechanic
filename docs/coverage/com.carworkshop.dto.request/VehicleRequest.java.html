@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VehicleRequest.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.dto.request</a> &gt; <span class="el_source">VehicleRequest.java</span></div><h1>VehicleRequest.java</h1><pre class="source lang-java linenums">package com.carworkshop.dto.request;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+
+/** Registers a new vehicle for a customer. */
+<span class="fc" id="L11">public record VehicleRequest(</span>
+        @NotBlank(message = &quot;Licence plate is required&quot;)
+        @Size(max = 15, message = &quot;Licence plate can have at most 15 characters&quot;)
+        String licensePlate,
+
+        @NotBlank(message = &quot;Brand is required&quot;)
+        @Size(max = 40, message = &quot;Brand can have at most 40 characters&quot;)
+        String brand,
+
+        @NotBlank(message = &quot;Model is required&quot;)
+        @Size(max = 40, message = &quot;Model can have at most 40 characters&quot;)
+        String model,
+
+        @NotNull(message = &quot;Manufacture year is required&quot;)
+        @Min(value = 1900, message = &quot;Manufacture year must be 1900 or later&quot;)
+        @Max(value = 2100, message = &quot;Manufacture year must be 2100 or earlier&quot;)
+        Integer manufactureYear,
+
+        @NotNull(message = &quot;Mileage is required&quot;)
+        @PositiveOrZero(message = &quot;Mileage cannot be negative&quot;)
+        Integer mileageKm,
+
+        @Size(min = 17, max = 17, message = &quot;VIN must have exactly 17 characters&quot;)
+        String vin
+) {
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

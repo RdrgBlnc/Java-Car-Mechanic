@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WebControllerAdvice.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.controller</a> &gt; <span class="el_source">WebControllerAdvice.java</span></div><h1>WebControllerAdvice.java</h1><pre class="source lang-java linenums">package com.carworkshop.controller;
+
+import com.carworkshop.exception.BusinessRuleException;
+import com.carworkshop.exception.ConflictException;
+import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.exception.ResourceNotFoundException;
+import com.carworkshop.exception.UnauthorizedActionException;
+import com.carworkshop.exception.WorkshopException;
+import com.carworkshop.model.AppUser;
+import com.carworkshop.repository.AppUserRepository;
+import com.carworkshop.security.UserContext;
+import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpStatus;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ModelAttribute;
+
+/**
+ * For the Thymeleaf pages only (the REST API keeps its JSON errors from GlobalExceptionHandler).
+ * &lt;ul&gt;
+ *   &lt;li&gt;Puts the signed-in user in every page, for the navigation bar.&lt;/li&gt;
+ *   &lt;li&gt;Shows a business error (unknown code, wrong role...) as an error page instead of JSON.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * The beans are looked up lazily so the {@code @WebMvcTest} slices, which do not have the
+ * repositories, can still start.
+ */
+@ControllerAdvice(assignableTypes = {WebPageController.class, WebActionController.class,
+        WebLoginController.class, DashboardController.class})
+@Order(Ordered.HIGHEST_PRECEDENCE)
+public class WebControllerAdvice {
+
+<span class="fc" id="L38">    private static final Logger log = LoggerFactory.getLogger(WebControllerAdvice.class);</span>
+
+    private final ObjectProvider&lt;UserContext&gt; userContext;
+    private final ObjectProvider&lt;AppUserRepository&gt; users;
+
+<span class="fc" id="L43">    public WebControllerAdvice(ObjectProvider&lt;UserContext&gt; userContext, ObjectProvider&lt;AppUserRepository&gt; users) {</span>
+<span class="fc" id="L44">        this.userContext = userContext;</span>
+<span class="fc" id="L45">        this.users = users;</span>
+<span class="fc" id="L46">    }</span>
+
+    /** The signed-in user, or null (not signed in, unknown user, or a test slice without users). */
+    @ModelAttribute(&quot;currentUser&quot;)
+    public AppUser currentUser() {
+<span class="fc" id="L51">        UserContext context = userContext.getIfAvailable();</span>
+<span class="fc" id="L52">        AppUserRepository repository = users.getIfAvailable();</span>
+<span class="pc bpc" id="L53" title="1 of 6 branches missed.">        if (context == null || repository == null || context.isSystem()) {</span>
+<span class="fc" id="L54">            return null;</span>
+        }
+<span class="fc" id="L56">        return repository.findByUsername(context.currentUsername()).orElse(null);</span>
+    }
+
+    @ExceptionHandler(WorkshopException.class)
+    public String workshopError(WorkshopException exception, HttpServletResponse response, Model model) {
+<span class="fc" id="L61">        HttpStatus status = statusOf(exception);</span>
+<span class="fc" id="L62">        response.setStatus(status.value());</span>
+<span class="fc" id="L63">        model.addAttribute(&quot;status&quot;, status.value());</span>
+<span class="fc" id="L64">        model.addAttribute(&quot;error&quot;, status.getReasonPhrase());</span>
+<span class="fc" id="L65">        model.addAttribute(&quot;message&quot;, exception.getMessage());</span>
+<span class="fc" id="L66">        model.addAttribute(&quot;currentUser&quot;, currentUser());</span>
+<span class="fc" id="L67">        return &quot;error-page&quot;;</span>
+    }
+
+    static HttpStatus statusOf(WorkshopException exception) {
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        if (exception instanceof ResourceNotFoundException) {</span>
+<span class="fc" id="L72">            return HttpStatus.NOT_FOUND;</span>
+        }
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">        if (exception instanceof ConflictException) {</span>
+<span class="nc" id="L75">            return HttpStatus.CONFLICT;</span>
+        }
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">        if (exception instanceof BusinessRuleException) {</span>
+<span class="nc" id="L78">            return HttpStatus.UNPROCESSABLE_ENTITY;</span>
+        }
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">        if (exception instanceof UnauthorizedActionException) {</span>
+<span class="fc" id="L81">            return HttpStatus.FORBIDDEN;</span>
+        }
+<span class="nc bnc" id="L83" title="All 2 branches missed.">        if (exception instanceof InvalidRequestException) {</span>
+<span class="nc" id="L84">            return HttpStatus.BAD_REQUEST;</span>
+        }
+<span class="nc" id="L86">        log.warn(&quot;Unmapped business exception on a web page: {}&quot;, exception.getClass().getSimpleName());</span>
+<span class="nc" id="L87">        return HttpStatus.BAD_REQUEST;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

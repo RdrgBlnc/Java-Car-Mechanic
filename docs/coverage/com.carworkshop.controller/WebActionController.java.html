@@ -1,0 +1,521 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WebActionController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.controller</a> &gt; <span class="el_source">WebActionController.java</span></div><h1>WebActionController.java</h1><pre class="source lang-java linenums">package com.carworkshop.controller;
+
+import com.carworkshop.dto.request.AppointmentRequest;
+import com.carworkshop.dto.request.CustomerRequest;
+import com.carworkshop.dto.request.MechanicRequest;
+import com.carworkshop.dto.request.PartUsageRequest;
+import com.carworkshop.dto.request.PaymentRequest;
+import com.carworkshop.dto.request.RepairJobRequest;
+import com.carworkshop.dto.request.RepairOrderRequest;
+import com.carworkshop.dto.request.SparePartRequest;
+import com.carworkshop.dto.request.VehicleRequest;
+import com.carworkshop.dto.request.WorkLogRequest;
+import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.exception.WorkshopException;
+import com.carworkshop.model.Appointment;
+import com.carworkshop.model.Customer;
+import com.carworkshop.model.Invoice;
+import com.carworkshop.model.Mechanic;
+import com.carworkshop.model.Payment;
+import com.carworkshop.model.Quote;
+import com.carworkshop.model.RepairJob;
+import com.carworkshop.model.RepairOrder;
+import com.carworkshop.model.SparePart;
+import com.carworkshop.model.Vehicle;
+import com.carworkshop.model.WorkLog;
+import com.carworkshop.model.enums.AppointmentType;
+import com.carworkshop.model.enums.PaymentMethod;
+import com.carworkshop.model.enums.PaymentRuleType;
+import com.carworkshop.model.enums.RepairOrderStatus;
+import com.carworkshop.model.enums.Specialty;
+import com.carworkshop.security.UserContext;
+import com.carworkshop.service.AppointmentService;
+import com.carworkshop.service.CustomerService;
+import com.carworkshop.service.InvoiceService;
+import com.carworkshop.service.MechanicPayService;
+import com.carworkshop.service.MechanicService;
+import com.carworkshop.service.PartUsageService;
+import com.carworkshop.service.PaymentService;
+import com.carworkshop.service.QuoteService;
+import com.carworkshop.service.RepairOrderService;
+import com.carworkshop.service.SparePartService;
+import com.carworkshop.service.VehicleService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.time.format.DateTimeFormatter;
+import java.util.function.Supplier;
+
+import static com.carworkshop.controller.WebForms.checked;
+import static com.carworkshop.controller.WebForms.date;
+import static com.carworkshop.controller.WebForms.dateTime;
+import static com.carworkshop.controller.WebForms.decimal;
+import static com.carworkshop.controller.WebForms.enumValue;
+import static com.carworkshop.controller.WebForms.integer;
+import static com.carworkshop.controller.WebForms.safeReturnPath;
+import static com.carworkshop.controller.WebForms.text;
+
+/**
+ * The forms of the web pages (create and change data). Every form calls the same service method as the
+ * matching REST endpoint, so roles, locks, validation and audit work exactly the same way.
+ *
+ * Pattern: Post/Redirect/Get. A form always answers with a redirect; the result is shown on the next
+ * page as a green message, or a red one with the reason when a business rule says no.
+ * The current user is the one signed in on {@code /login} (see {@link WebLoginController}).
+ */
+@Controller
+public class WebActionController {
+
+<span class="fc" id="L75">    private static final Logger log = LoggerFactory.getLogger(WebActionController.class);</span>
+<span class="fc" id="L76">    private static final DateTimeFormatter DAY = DateTimeFormatter.ISO_LOCAL_DATE;</span>
+
+    private final CustomerService customerService;
+    private final VehicleService vehicleService;
+    private final AppointmentService appointmentService;
+    private final MechanicService mechanicService;
+    private final RepairOrderService repairOrderService;
+    private final PartUsageService partUsageService;
+    private final SparePartService sparePartService;
+    private final QuoteService quoteService;
+    private final InvoiceService invoiceService;
+    private final PaymentService paymentService;
+    private final MechanicPayService mechanicPayService;
+    private final UserContext userContext;
+    private final WebForms forms;
+
+    public WebActionController(CustomerService customerService, VehicleService vehicleService,
+                               AppointmentService appointmentService, MechanicService mechanicService,
+                               RepairOrderService repairOrderService, PartUsageService partUsageService,
+                               SparePartService sparePartService, QuoteService quoteService,
+                               InvoiceService invoiceService, PaymentService paymentService,
+<span class="fc" id="L97">                               MechanicPayService mechanicPayService, UserContext userContext, WebForms forms) {</span>
+<span class="fc" id="L98">        this.customerService = customerService;</span>
+<span class="fc" id="L99">        this.vehicleService = vehicleService;</span>
+<span class="fc" id="L100">        this.appointmentService = appointmentService;</span>
+<span class="fc" id="L101">        this.mechanicService = mechanicService;</span>
+<span class="fc" id="L102">        this.repairOrderService = repairOrderService;</span>
+<span class="fc" id="L103">        this.partUsageService = partUsageService;</span>
+<span class="fc" id="L104">        this.sparePartService = sparePartService;</span>
+<span class="fc" id="L105">        this.quoteService = quoteService;</span>
+<span class="fc" id="L106">        this.invoiceService = invoiceService;</span>
+<span class="fc" id="L107">        this.paymentService = paymentService;</span>
+<span class="fc" id="L108">        this.mechanicPayService = mechanicPayService;</span>
+<span class="fc" id="L109">        this.userContext = userContext;</span>
+<span class="fc" id="L110">        this.forms = forms;</span>
+<span class="fc" id="L111">    }</span>
+
+    // ---------- Customers and vehicles (F1) ----------
+
+    @PostMapping(&quot;/customers&quot;)
+    public String registerCustomer(@RequestParam(required = false) String firstName,
+                                   @RequestParam(required = false) String lastName,
+                                   @RequestParam(required = false) String phone,
+                                   @RequestParam(required = false) String email,
+                                   @RequestParam(required = false) String address,
+                                   @RequestParam(required = false) String notes,
+                                   RedirectAttributes redirect) {
+<span class="fc" id="L123">        return attempt(redirect, &quot;/customers&quot;, () -&gt; {</span>
+<span class="fc" id="L124">            CustomerRequest request = forms.validate(new CustomerRequest(text(firstName), text(lastName),</span>
+<span class="fc" id="L125">                    text(phone), text(email), text(address), text(notes)));</span>
+<span class="fc" id="L126">            Customer customer = customerService.registerCustomer(request, user());</span>
+<span class="fc" id="L127">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Customer &quot; + customer.getCode() + &quot; &quot;</span>
+<span class="fc" id="L128">                    + customer.getFullName() + &quot; registered&quot;);</span>
+<span class="fc" id="L129">            return &quot;/customers/&quot; + customer.getCode();</span>
+        });
+    }
+
+    @PostMapping(&quot;/customers/{code}/vehicles&quot;)
+    public String registerVehicle(@PathVariable String code,
+                                  @RequestParam(required = false) String licensePlate,
+                                  @RequestParam(required = false) String brand,
+                                  @RequestParam(required = false) String model,
+                                  @RequestParam(required = false) String manufactureYear,
+                                  @RequestParam(required = false) String mileageKm,
+                                  @RequestParam(required = false) String vin,
+                                  RedirectAttributes redirect) {
+<span class="fc" id="L142">        String page = &quot;/customers/&quot; + code;</span>
+<span class="fc" id="L143">        return attempt(redirect, page, () -&gt; {</span>
+<span class="fc" id="L144">            VehicleRequest request = forms.validate(new VehicleRequest(text(licensePlate), text(brand), text(model),</span>
+<span class="fc" id="L145">                    integer(manufactureYear, &quot;Manufacture year&quot;), integer(mileageKm, &quot;Mileage&quot;), text(vin)));</span>
+<span class="fc" id="L146">            Vehicle vehicle = vehicleService.registerVehicle(code, request, user());</span>
+<span class="fc" id="L147">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Vehicle &quot; + vehicle.getCode() + &quot; (&quot;</span>
+<span class="fc" id="L148">                    + vehicle.getLicensePlate() + &quot;) added&quot;);</span>
+<span class="fc" id="L149">            return page;</span>
+        });
+    }
+
+    // ---------- Appointments (F3) ----------
+
+    /** The customer is the owner of the chosen vehicle, so the form only asks for the vehicle. */
+    @PostMapping(&quot;/appointments&quot;)
+    public String bookAppointment(@RequestParam(required = false) String vehicleCode,
+                                  @RequestParam(required = false) String mechanicCode,
+                                  @RequestParam(required = false) String startTime,
+                                  @RequestParam(required = false) String durationMinutes,
+                                  @RequestParam(required = false) String type,
+                                  @RequestParam(required = false) String notes,
+                                  RedirectAttributes redirect) {
+<span class="fc" id="L164">        return attempt(redirect, &quot;/appointments&quot;, () -&gt; {</span>
+<span class="fc" id="L165">            String vehicle = text(vehicleCode);</span>
+<span class="pc bpc" id="L166" title="1 of 2 branches missed.">            if (vehicle == null) {</span>
+<span class="nc" id="L167">                throw new InvalidRequestException(&quot;Choose a vehicle&quot;);</span>
+            }
+<span class="fc" id="L169">            String customerCode = vehicleService.getVehicle(vehicle).getCustomer().getCode();</span>
+<span class="fc" id="L170">            AppointmentRequest request = forms.validate(new AppointmentRequest(customerCode, vehicle,</span>
+<span class="fc" id="L171">                    text(mechanicCode), dateTime(startTime, &quot;Start time&quot;),</span>
+<span class="fc" id="L172">                    integer(durationMinutes, &quot;Duration&quot;), enumValue(AppointmentType.class, type, &quot;Type&quot;),</span>
+<span class="fc" id="L173">                    text(notes)));</span>
+<span class="fc" id="L174">            Appointment appointment = appointmentService.bookAppointment(request, user());</span>
+<span class="fc" id="L175">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Appointment &quot; + appointment.getCode() + &quot; booked for &quot;</span>
+<span class="fc" id="L176">                    + appointment.getCustomer().getFullName());</span>
+<span class="fc" id="L177">            return &quot;/appointments?date=&quot; + appointment.getStartTime().toLocalDate().format(DAY);</span>
+        });
+    }
+
+    /** confirm, cancel, complete or missed. */
+    @PostMapping(&quot;/appointments/{code}/{action}&quot;)
+    public String changeAppointment(@PathVariable String code, @PathVariable String action,
+                                    @RequestParam(required = false) String back, RedirectAttributes redirect) {
+<span class="fc" id="L185">        String page = safeReturnPath(back, &quot;/appointments&quot;);</span>
+<span class="fc" id="L186">        return attempt(redirect, page, () -&gt; {</span>
+<span class="pc bpc" id="L187" title="4 of 5 branches missed.">            Appointment appointment = switch (action) {</span>
+<span class="fc" id="L188">                case &quot;confirm&quot; -&gt; appointmentService.confirm(code, user());</span>
+<span class="nc" id="L189">                case &quot;cancel&quot; -&gt; appointmentService.cancel(code, user());</span>
+<span class="nc" id="L190">                case &quot;complete&quot; -&gt; appointmentService.complete(code, user());</span>
+<span class="nc" id="L191">                case &quot;missed&quot; -&gt; appointmentService.markMissed(code, user());</span>
+<span class="pc" id="L192">                default -&gt; throw new InvalidRequestException(&quot;Unknown appointment action '&quot; + action + &quot;'&quot;);</span>
+            };
+<span class="fc" id="L194">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Appointment &quot; + appointment.getCode() + &quot; is now &quot;</span>
+<span class="fc" id="L195">                    + appointment.getStatus());</span>
+<span class="fc" id="L196">            return page;</span>
+        });
+    }
+
+    // ---------- Mechanics ----------
+
+    @PostMapping(&quot;/mechanics&quot;)
+    public String registerMechanic(@RequestParam(required = false) String firstName,
+                                   @RequestParam(required = false) String lastName,
+                                   @RequestParam(required = false) String specialty,
+                                   @RequestParam(required = false) String hourlyRate,
+                                   RedirectAttributes redirect) {
+<span class="nc" id="L208">        return attempt(redirect, &quot;/mechanics&quot;, () -&gt; {</span>
+<span class="nc" id="L209">            MechanicRequest request = forms.validate(new MechanicRequest(text(firstName), text(lastName),</span>
+<span class="nc" id="L210">                    enumValue(Specialty.class, specialty, &quot;Specialty&quot;), decimal(hourlyRate, &quot;Hourly rate&quot;)));</span>
+<span class="nc" id="L211">            Mechanic mechanic = mechanicService.registerMechanic(request, user());</span>
+<span class="nc" id="L212">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Mechanic &quot; + mechanic.getCode() + &quot; &quot;</span>
+<span class="nc" id="L213">                    + mechanic.getFullName() + &quot; registered&quot;);</span>
+<span class="nc" id="L214">            return &quot;/mechanics&quot;;</span>
+        });
+    }
+
+    @PostMapping(&quot;/mechanics/{code}/rate&quot;)
+    public String changeHourlyRate(@PathVariable String code, @RequestParam(required = false) String hourlyRate,
+                                   RedirectAttributes redirect) {
+<span class="nc" id="L221">        return attempt(redirect, &quot;/mechanics&quot;, () -&gt; {</span>
+<span class="nc" id="L222">            Mechanic mechanic = mechanicService.changeHourlyRate(code, decimal(hourlyRate, &quot;Hourly rate&quot;), user());</span>
+<span class="nc" id="L223">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Hourly rate of &quot; + mechanic.getFullName() + &quot; is now &quot;</span>
+<span class="nc" id="L224">                    + mechanic.getHourlyRate() + &quot; EUR&quot;);</span>
+<span class="nc" id="L225">            return &quot;/mechanics&quot;;</span>
+        });
+    }
+
+    // ---------- Repair orders, jobs and hours (F2) ----------
+
+    @PostMapping(&quot;/repair-orders&quot;)
+    public String openOrder(@RequestParam(required = false) String vehicleCode,
+                            @RequestParam(required = false) String problemDescription,
+                            @RequestParam(required = false) String appointmentCode,
+                            @RequestParam(required = false) String back,
+                            RedirectAttributes redirect) {
+<span class="fc" id="L237">        return attempt(redirect, safeReturnPath(back, &quot;/repair-orders&quot;), () -&gt; {</span>
+<span class="fc" id="L238">            RepairOrderRequest request = forms.validate(new RepairOrderRequest(text(vehicleCode),</span>
+<span class="fc" id="L239">                    text(problemDescription), text(appointmentCode)));</span>
+<span class="fc" id="L240">            RepairOrder order = repairOrderService.openOrder(request);</span>
+<span class="fc" id="L241">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Repair order &quot; + order.getCode() + &quot; opened&quot;);</span>
+<span class="fc" id="L242">            return orderPage(order.getCode());</span>
+        });
+    }
+
+    @PostMapping(&quot;/repair-orders/{code}/status&quot;)
+    public String changeOrderStatus(@PathVariable String code, @RequestParam(required = false) String status,
+                                    RedirectAttributes redirect) {
+<span class="fc" id="L249">        return attempt(redirect, orderPage(code), () -&gt; {</span>
+<span class="fc" id="L250">            RepairOrderStatus target = enumValue(RepairOrderStatus.class, status, &quot;Status&quot;);</span>
+<span class="fc" id="L251">            RepairOrder order = repairOrderService.changeStatus(code, target);</span>
+<span class="fc" id="L252">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Repair order &quot; + code + &quot; is now &quot; + order.getStatus());</span>
+<span class="fc" id="L253">            return orderPage(code);</span>
+        });
+    }
+
+    @PostMapping(&quot;/repair-orders/{code}/lock&quot;)
+    public String lockOrder(@PathVariable String code, RedirectAttributes redirect) {
+<span class="nc" id="L259">        return attempt(redirect, orderPage(code), () -&gt; {</span>
+<span class="nc" id="L260">            repairOrderService.lockOrder(code);</span>
+<span class="nc" id="L261">            redirect.addFlashAttribute(&quot;message&quot;, &quot;You are editing &quot; + code</span>
+                    + &quot;: other users can only read it until you release it or the lock expires&quot;);
+<span class="nc" id="L263">            return orderPage(code);</span>
+        });
+    }
+
+    @PostMapping(&quot;/repair-orders/{code}/unlock&quot;)
+    public String unlockOrder(@PathVariable String code, RedirectAttributes redirect) {
+<span class="fc" id="L269">        return attempt(redirect, orderPage(code), () -&gt; {</span>
+<span class="fc" id="L270">            repairOrderService.unlockOrder(code);</span>
+<span class="fc" id="L271">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Lock on &quot; + code + &quot; released&quot;);</span>
+<span class="fc" id="L272">            return orderPage(code);</span>
+        });
+    }
+
+    @PostMapping(&quot;/repair-orders/{code}/jobs&quot;)
+    public String addJob(@PathVariable String code,
+                         @RequestParam(required = false) String type,
+                         @RequestParam(required = false) String description,
+                         @RequestParam(required = false) String estimatedHours,
+                         @RequestParam(required = false) String detail,
+                         @RequestParam(required = false) String paintRequired,
+                         @RequestParam(required = false) String faultCode,
+                         RedirectAttributes redirect) {
+<span class="fc" id="L285">        return attempt(redirect, orderPage(code), () -&gt; {</span>
+<span class="fc" id="L286">            Specialty specialty = enumValue(Specialty.class, type, &quot;Job type&quot;);</span>
+            // One &quot;detail&quot; field in the form: the component, body area or electrical system of the job type
+<span class="pc bpc" id="L288" title="1 of 2 branches missed.">            String component = specialty == Specialty.ENGINE ? text(detail) : null;</span>
+<span class="pc bpc" id="L289" title="1 of 2 branches missed.">            String bodyArea = specialty == Specialty.BODYWORK ? text(detail) : null;</span>
+<span class="pc bpc" id="L290" title="1 of 2 branches missed.">            String system = specialty == Specialty.ELECTRICAL ? text(detail) : null;</span>
+<span class="fc" id="L291">            RepairJobRequest request = forms.validate(new RepairJobRequest(specialty, text(description),</span>
+<span class="fc" id="L292">                    decimal(estimatedHours, &quot;Estimated hours&quot;), component, bodyArea,</span>
+<span class="pc bpc" id="L293" title="1 of 2 branches missed.">                    specialty == Specialty.BODYWORK ? checked(paintRequired) : null, system,</span>
+<span class="pc bpc" id="L294" title="1 of 2 branches missed.">                    specialty == Specialty.ELECTRICAL ? text(faultCode) : null));</span>
+<span class="fc" id="L295">            RepairJob job = repairOrderService.addJob(code, request);</span>
+<span class="fc" id="L296">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Job #&quot; + job.getId() + &quot; (&quot; + job.getRequiredSpecialty()</span>
+                    + &quot;) added to &quot; + code);
+<span class="fc" id="L298">            return orderPage(code);</span>
+        });
+    }
+
+    @PostMapping(&quot;/repair-orders/{code}/jobs/{jobId}/mechanics&quot;)
+    public String assignMechanic(@PathVariable String code, @PathVariable Long jobId,
+                                 @RequestParam(required = false) String mechanicCode, RedirectAttributes redirect) {
+<span class="fc" id="L305">        return attempt(redirect, orderPage(code), () -&gt; {</span>
+<span class="fc" id="L306">            String mechanic = text(mechanicCode);</span>
+<span class="pc bpc" id="L307" title="1 of 2 branches missed.">            if (mechanic == null) {</span>
+<span class="nc" id="L308">                throw new InvalidRequestException(&quot;Choose a mechanic&quot;);</span>
+            }
+<span class="fc" id="L310">            RepairJob job = repairOrderService.assignMechanic(code, jobId, mechanic);</span>
+<span class="fc" id="L311">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Mechanic &quot; + mechanic + &quot; assigned to job #&quot; + job.getId());</span>
+<span class="fc" id="L312">            return orderPage(code);</span>
+        });
+    }
+
+    @PostMapping(&quot;/repair-orders/{code}/jobs/{jobId}/hours&quot;)
+    public String logHours(@PathVariable String code, @PathVariable Long jobId,
+                           @RequestParam(required = false) String hours,
+                           @RequestParam(required = false) String workDate,
+                           @RequestParam(required = false) String notes,
+                           RedirectAttributes redirect) {
+<span class="fc" id="L322">        return attempt(redirect, orderPage(code), () -&gt; {</span>
+<span class="fc" id="L323">            WorkLogRequest request = forms.validate(new WorkLogRequest(decimal(hours, &quot;Hours&quot;),</span>
+<span class="fc" id="L324">                    date(workDate, &quot;Work date&quot;), text(notes)));</span>
+<span class="fc" id="L325">            WorkLog workLog = repairOrderService.logHours(code, jobId, request);</span>
+<span class="fc" id="L326">            redirect.addFlashAttribute(&quot;message&quot;, workLog.getHours() + &quot; h logged on job #&quot; + jobId);</span>
+<span class="fc" id="L327">            return orderPage(code);</span>
+        });
+    }
+
+    @PostMapping(&quot;/repair-orders/{code}/jobs/{jobId}/complete&quot;)
+    public String completeJob(@PathVariable String code, @PathVariable Long jobId, RedirectAttributes redirect) {
+<span class="fc" id="L333">        return attempt(redirect, orderPage(code), () -&gt; {</span>
+<span class="fc" id="L334">            repairOrderService.completeJob(code, jobId);</span>
+<span class="fc" id="L335">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Job #&quot; + jobId + &quot; marked as done&quot;);</span>
+<span class="fc" id="L336">            return orderPage(code);</span>
+        });
+    }
+
+    @PostMapping(&quot;/repair-orders/{code}/jobs/{jobId}/unlock&quot;)
+    public String unlockJob(@PathVariable String code, @PathVariable Long jobId, RedirectAttributes redirect) {
+<span class="nc" id="L342">        return attempt(redirect, orderPage(code), () -&gt; {</span>
+<span class="nc" id="L343">            repairOrderService.unlockJob(code, jobId);</span>
+<span class="nc" id="L344">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Lock on job #&quot; + jobId + &quot; released&quot;);</span>
+<span class="nc" id="L345">            return orderPage(code);</span>
+        });
+    }
+
+    // ---------- Spare parts on an order (F5) ----------
+
+    @PostMapping(&quot;/repair-orders/{code}/jobs/{jobId}/parts&quot;)
+    public String addPart(@PathVariable String code, @PathVariable Long jobId,
+                          @RequestParam(required = false) String partCode,
+                          @RequestParam(required = false) String quantity,
+                          RedirectAttributes redirect) {
+<span class="nc" id="L356">        return attempt(redirect, orderPage(code), () -&gt; {</span>
+<span class="nc" id="L357">            PartUsageRequest request = forms.validate(new PartUsageRequest(text(partCode),</span>
+<span class="nc" id="L358">                    integer(quantity, &quot;Quantity&quot;)));</span>
+<span class="nc" id="L359">            PartUsageService.PartLineResult result = partUsageService.addPart(code, jobId, request);</span>
+<span class="nc" id="L360">            redirect.addFlashAttribute(&quot;message&quot;, result.usage().getQuantity() + &quot; x &quot;</span>
+<span class="nc" id="L361">                    + result.usage().getPart().getName() + &quot; added to job #&quot; + jobId</span>
+<span class="nc" id="L362">                    + &quot; (&quot; + result.usage().getStatus() + &quot;)&quot;);</span>
+<span class="nc bnc" id="L363" title="All 2 branches missed.">            if (result.costWarning() != null) {</span>
+<span class="nc" id="L364">                redirect.addFlashAttribute(&quot;warning&quot;, result.costWarning());</span>
+            }
+<span class="nc" id="L366">            return orderPage(code);</span>
+        });
+    }
+
+    @PostMapping(&quot;/repair-orders/{code}/jobs/{jobId}/parts/{usageId}/consume&quot;)
+    public String consumePart(@PathVariable String code, @PathVariable Long jobId, @PathVariable Long usageId,
+                              RedirectAttributes redirect) {
+<span class="nc" id="L373">        return attempt(redirect, orderPage(code), () -&gt; {</span>
+<span class="nc" id="L374">            PartUsageService.PartLineResult result = partUsageService.consumePart(code, jobId, usageId);</span>
+<span class="nc" id="L375">            redirect.addFlashAttribute(&quot;message&quot;, result.usage().getPart().getName() + &quot; used on job #&quot; + jobId);</span>
+<span class="nc bnc" id="L376" title="All 2 branches missed.">            if (result.costWarning() != null) {</span>
+<span class="nc" id="L377">                redirect.addFlashAttribute(&quot;warning&quot;, result.costWarning());</span>
+            }
+<span class="nc" id="L379">            return orderPage(code);</span>
+        });
+    }
+
+    // ---------- Quotes, invoice and payments (F6) ----------
+
+    @PostMapping(&quot;/repair-orders/{code}/quotes&quot;)
+    public String createQuote(@PathVariable String code, @RequestParam(required = false) String notes,
+                              RedirectAttributes redirect) {
+<span class="fc" id="L388">        return attempt(redirect, orderPage(code), () -&gt; {</span>
+<span class="fc" id="L389">            Quote quote = quoteService.createQuote(code, text(notes));</span>
+<span class="fc" id="L390">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Quote &quot; + quote.getCode() + &quot; created: &quot;</span>
+<span class="fc" id="L391">                    + quote.getTotalAmount() + &quot; EUR (draft)&quot;);</span>
+<span class="fc" id="L392">            return orderPage(code);</span>
+        });
+    }
+
+    /** send, approve or reject. */
+    @PostMapping(&quot;/repair-orders/{code}/quotes/{quoteCode}/{action}&quot;)
+    public String changeQuote(@PathVariable String code, @PathVariable String quoteCode, @PathVariable String action,
+                              @RequestParam(required = false) String reason, RedirectAttributes redirect) {
+<span class="fc" id="L400">        return attempt(redirect, orderPage(code), () -&gt; {</span>
+<span class="pc bpc" id="L401" title="2 of 4 branches missed.">            Quote quote = switch (action) {</span>
+<span class="fc" id="L402">                case &quot;send&quot; -&gt; quoteService.send(quoteCode);</span>
+<span class="fc" id="L403">                case &quot;approve&quot; -&gt; quoteService.approve(quoteCode);</span>
+<span class="nc" id="L404">                case &quot;reject&quot; -&gt; quoteService.reject(quoteCode, text(reason));</span>
+<span class="pc" id="L405">                default -&gt; throw new InvalidRequestException(&quot;Unknown quote action '&quot; + action + &quot;'&quot;);</span>
+            };
+<span class="fc" id="L407">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Quote &quot; + quote.getCode() + &quot; is now &quot; + quote.getStatus());</span>
+<span class="fc" id="L408">            return orderPage(code);</span>
+        });
+    }
+
+    @PostMapping(&quot;/repair-orders/{code}/invoice&quot;)
+    public String createInvoice(@PathVariable String code, @RequestParam(required = false) String acceptOverQuote,
+                                RedirectAttributes redirect) {
+<span class="fc" id="L415">        return attempt(redirect, orderPage(code), () -&gt; {</span>
+<span class="fc" id="L416">            Invoice invoice = invoiceService.createInvoice(code, checked(acceptOverQuote));</span>
+<span class="fc" id="L417">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Invoice &quot; + invoice.getCode() + &quot; issued: &quot;</span>
+<span class="fc" id="L418">                    + invoice.getTotalAmount() + &quot; EUR&quot;);</span>
+<span class="fc" id="L419">            return orderPage(code);</span>
+        });
+    }
+
+    @PostMapping(&quot;/repair-orders/{code}/payments&quot;)
+    public String recordPayment(@PathVariable String code,
+                                @RequestParam(required = false) String invoiceCode,
+                                @RequestParam(required = false) String amount,
+                                @RequestParam(required = false) String method,
+                                @RequestParam(required = false) String reference,
+                                RedirectAttributes redirect) {
+<span class="fc" id="L430">        return attempt(redirect, orderPage(code), () -&gt; {</span>
+<span class="pc bpc" id="L431" title="1 of 2 branches missed.">            String invoice = text(invoiceCode) != null ? text(invoiceCode)</span>
+<span class="fc" id="L432">                    : invoiceService.getInvoiceForOrder(code).getCode();</span>
+<span class="fc" id="L433">            PaymentRequest request = forms.validate(new PaymentRequest(decimal(amount, &quot;Amount&quot;),</span>
+<span class="fc" id="L434">                    enumValue(PaymentMethod.class, method, &quot;Payment method&quot;), text(reference)));</span>
+<span class="fc" id="L435">            Payment payment = paymentService.recordPayment(invoice, request);</span>
+<span class="fc" id="L436">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Payment &quot; + payment.getCode() + &quot; of &quot;</span>
+<span class="fc" id="L437">                    + payment.getAmount() + &quot; EUR recorded&quot;);</span>
+<span class="fc" id="L438">            return orderPage(code);</span>
+        });
+    }
+
+    // ---------- Spare parts stock (F5) ----------
+
+    @PostMapping(&quot;/parts&quot;)
+    public String createPart(@RequestParam(required = false) String partNumber,
+                             @RequestParam(required = false) String name,
+                             @RequestParam(required = false) String unitPrice,
+                             @RequestParam(required = false) String initialStock,
+                             @RequestParam(required = false) String reorderLevel,
+                             RedirectAttributes redirect) {
+<span class="fc" id="L451">        return attempt(redirect, &quot;/parts&quot;, () -&gt; {</span>
+<span class="fc" id="L452">            SparePartRequest request = forms.validate(new SparePartRequest(text(partNumber), text(name),</span>
+<span class="fc" id="L453">                    decimal(unitPrice, &quot;Unit price&quot;), integer(initialStock, &quot;Initial stock&quot;),</span>
+<span class="fc" id="L454">                    integer(reorderLevel, &quot;Reorder level&quot;)));</span>
+<span class="fc" id="L455">            SparePart part = sparePartService.createPart(request);</span>
+<span class="fc" id="L456">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Part &quot; + part.getCode() + &quot; &quot; + part.getName() + &quot; added&quot;);</span>
+<span class="fc" id="L457">            return &quot;/parts&quot;;</span>
+        });
+    }
+
+    @PostMapping(&quot;/parts/{code}/stock&quot;)
+    public String addStock(@PathVariable String code, @RequestParam(required = false) String quantity,
+                           @RequestParam(required = false) String back, RedirectAttributes redirect) {
+<span class="fc" id="L464">        String page = safeReturnPath(back, &quot;/parts&quot;);</span>
+<span class="fc" id="L465">        return attempt(redirect, page, () -&gt; {</span>
+<span class="fc" id="L466">            Integer amount = integer(quantity, &quot;Quantity&quot;);</span>
+<span class="pc bpc" id="L467" title="1 of 2 branches missed.">            if (amount == null) {</span>
+<span class="nc" id="L468">                throw new InvalidRequestException(&quot;Quantity is required&quot;);</span>
+            }
+<span class="fc" id="L470">            SparePart part = sparePartService.addStock(code, amount);</span>
+<span class="fc" id="L471">            redirect.addFlashAttribute(&quot;message&quot;, amount + &quot; added to &quot; + part.getName() + &quot;: &quot;</span>
+<span class="fc" id="L472">                    + part.getStockQuantity() + &quot; in stock&quot;);</span>
+<span class="fc" id="L473">            return page;</span>
+        });
+    }
+
+    // ---------- Mechanic pay rule (F7) ----------
+
+    @PostMapping(&quot;/mechanic-pay/rule&quot;)
+    public String changePayRule(@RequestParam(required = false) String type, @RequestParam(required = false) String value,
+                                RedirectAttributes redirect) {
+<span class="fc" id="L482">        return attempt(redirect, &quot;/mechanic-pay&quot;, () -&gt; {</span>
+<span class="fc" id="L483">            PaymentRuleType ruleType = enumValue(PaymentRuleType.class, type, &quot;Rule type&quot;);</span>
+<span class="pc bpc" id="L484" title="1 of 2 branches missed.">            if (ruleType == null) {</span>
+<span class="nc" id="L485">                throw new InvalidRequestException(&quot;Rule type is required&quot;);</span>
+            }
+<span class="fc" id="L487">            var setting = mechanicPayService.changeRule(ruleType, decimal(value, &quot;Value&quot;));</span>
+<span class="fc" id="L488">            redirect.addFlashAttribute(&quot;message&quot;, &quot;Mechanic pay rule is now: &quot; + setting.describe());</span>
+<span class="fc" id="L489">            return &quot;/mechanic-pay&quot;;</span>
+        });
+    }
+
+    // ---------- Helpers ----------
+
+    /**
+     * Runs the form's action. Success: redirect to the page it returns. A business rule or a wrong value:
+     * redirect to {@code pageOnError} with the reason, nothing is saved (the service transaction rolled back).
+     */
+    private String attempt(RedirectAttributes redirect, String pageOnError, Supplier&lt;String&gt; action) {
+        try {
+<span class="fc" id="L501">            return &quot;redirect:&quot; + action.get();</span>
+<span class="fc" id="L502">        } catch (WorkshopException | IllegalArgumentException | IllegalStateException e) {</span>
+<span class="fc" id="L503">            redirect.addFlashAttribute(&quot;error&quot;, e.getMessage());</span>
+<span class="fc" id="L504">            return &quot;redirect:&quot; + pageOnError;</span>
+<span class="nc" id="L505">        } catch (OptimisticLockingFailureException e) {</span>
+<span class="nc" id="L506">            log.info(&quot;Concurrent change on a web form: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L507">            redirect.addFlashAttribute(&quot;error&quot;,</span>
+                    &quot;Someone else changed this record at the same moment. Reload the page and try again.&quot;);
+<span class="nc" id="L509">            return &quot;redirect:&quot; + pageOnError;</span>
+        }
+    }
+
+    private String user() {
+<span class="fc" id="L514">        return userContext.currentUsername();</span>
+    }
+
+    private static String orderPage(String code) {
+<span class="fc" id="L518">        return &quot;/repair-orders/&quot; + code;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

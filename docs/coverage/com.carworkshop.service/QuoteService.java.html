@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>QuoteService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service</a> &gt; <span class="el_source">QuoteService.java</span></div><h1>QuoteService.java</h1><pre class="source lang-java linenums">package com.carworkshop.service;
+
+import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.exception.InvalidStatusTransitionException;
+import com.carworkshop.exception.QuoteNotFoundException;
+import com.carworkshop.model.AppUser;
+import com.carworkshop.model.BusinessCode;
+import com.carworkshop.model.PartUsage;
+import com.carworkshop.model.Quote;
+import com.carworkshop.model.RepairOrder;
+import com.carworkshop.model.enums.AuditAction;
+import com.carworkshop.model.enums.QuoteStatus;
+import com.carworkshop.model.enums.RepairOrderStatus;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.repository.PartUsageRepository;
+import com.carworkshop.repository.QuoteRepository;
+import com.carworkshop.security.AccessPolicy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * F6 quotes: the estimate the customer approves before the work starts.
+ *
+ * &lt;pre&gt;
+ * create (DRAFT) -&gt; send (SENT, order OPEN -&gt; QUOTED) -&gt; approve (APPROVED, order -&gt; APPROVED, parts reserved)
+ *                                                    \-&gt; reject (REJECTED, order back to OPEN)
+ * &lt;/pre&gt;
+ * Changes: RECEPTIONIST or ADMIN (they record the customer's answer). Reading: everybody.
+ * A new quote replaces (rejects) any older DRAFT or SENT quote of the same order.
+ */
+@Service
+@Transactional
+public class QuoteService {
+
+    static final String ENTITY_TYPE = &quot;Quote&quot;;
+<span class="fc" id="L43">    static final Set&lt;RepairOrderStatus&gt; QUOTABLE = EnumSet.of(RepairOrderStatus.OPEN, RepairOrderStatus.QUOTED);</span>
+<span class="fc" id="L44">    static final Set&lt;QuoteStatus&gt; PENDING = EnumSet.of(QuoteStatus.DRAFT, QuoteStatus.SENT);</span>
+
+    private final QuoteRepository quoteRepository;
+    private final PartUsageRepository partUsageRepository;
+    private final RepairOrderService repairOrderService;
+    private final CostCalculator calculator;
+    private final AccessPolicy accessPolicy;
+    private final RecordLockService lockService;
+    private final AuditService auditService;
+    private final Clock clock;
+
+    public QuoteService(QuoteRepository quoteRepository, PartUsageRepository partUsageRepository,
+                        RepairOrderService repairOrderService, CostCalculator calculator,
+                        AccessPolicy accessPolicy, RecordLockService lockService,
+<span class="fc" id="L58">                        AuditService auditService, Clock clock) {</span>
+<span class="fc" id="L59">        this.quoteRepository = quoteRepository;</span>
+<span class="fc" id="L60">        this.partUsageRepository = partUsageRepository;</span>
+<span class="fc" id="L61">        this.repairOrderService = repairOrderService;</span>
+<span class="fc" id="L62">        this.calculator = calculator;</span>
+<span class="fc" id="L63">        this.accessPolicy = accessPolicy;</span>
+<span class="fc" id="L64">        this.lockService = lockService;</span>
+<span class="fc" id="L65">        this.auditService = auditService;</span>
+<span class="fc" id="L66">        this.clock = clock;</span>
+<span class="fc" id="L67">    }</span>
+
+    /** Labour = job estimates x rate; parts = planned parts. Starts as a DRAFT. */
+    public Quote createQuote(String orderCode, String notes) {
+<span class="fc" id="L71">        AppUser user = requireFrontDesk();</span>
+<span class="fc" id="L72">        RepairOrder order = repairOrderService.getOrder(orderCode);</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">        if (!QUOTABLE.contains(order.getStatus())) {</span>
+<span class="nc" id="L74">            throw new InvalidStatusTransitionException(&quot;Repair order &quot; + orderCode + &quot; is &quot; + order.getStatus()</span>
+                    + &quot;: a quote can only be made while it is OPEN or QUOTED&quot;);
+        }
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        if (order.getJobs().isEmpty()) {</span>
+<span class="fc" id="L78">            throw new InvalidRequestException(&quot;Add at least one job to repair order &quot; + orderCode</span>
+                    + &quot; before making a quote&quot;);
+        }
+<span class="fc" id="L81">        LocalDateTime now = now();</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        for (Quote older : quoteRepository.findByRepairOrder_IdAndStatusIn(order.getId(), PENDING)) {</span>
+<span class="fc" id="L83">            QuoteStatus before = older.getStatus();</span>
+<span class="fc" id="L84">            older.reject(now, user.getUsername(), &quot;Replaced by a newer quote&quot;);</span>
+<span class="fc" id="L85">            auditService.record(ENTITY_TYPE, older.getCode(), AuditAction.REJECTED, &quot;status&quot;,</span>
+<span class="fc" id="L86">                    before, QuoteStatus.REJECTED, user.getUsername());</span>
+<span class="fc" id="L87">        }</span>
+
+<span class="fc" id="L89">        List&lt;PartUsage&gt; usages = partUsageRepository.findByJob_RepairOrder_IdOrderByIdAsc(order.getId());</span>
+<span class="fc" id="L90">        Quote quote = new Quote(order, calculator.estimatedLabour(order), calculator.estimatedParts(usages),</span>
+<span class="fc" id="L91">                now, user.getUsername());</span>
+<span class="fc" id="L92">        quote.changeNotes(notes);</span>
+<span class="fc" id="L93">        Quote saved = quoteRepository.save(quote);</span>
+<span class="fc" id="L94">        saved.assignCode(BusinessCode.QUOTE.format(saved.getId()));</span>
+<span class="fc" id="L95">        auditService.recordCreation(ENTITY_TYPE, saved.getCode(), user.getUsername());</span>
+<span class="fc" id="L96">        return saved;</span>
+    }
+
+    /** A DRAFT is recalculated after jobs or parts change. */
+    public Quote recalculate(String quoteCode) {
+<span class="nc" id="L101">        AppUser user = requireFrontDesk();</span>
+<span class="nc" id="L102">        Quote quote = getQuote(quoteCode);</span>
+<span class="nc" id="L103">        RepairOrder order = quote.getRepairOrder();</span>
+<span class="nc" id="L104">        BigDecimal oldLabour = quote.getLabourAmount();</span>
+<span class="nc" id="L105">        BigDecimal oldParts = quote.getPartsAmount();</span>
+<span class="nc" id="L106">        List&lt;PartUsage&gt; usages = partUsageRepository.findByJob_RepairOrder_IdOrderByIdAsc(order.getId());</span>
+<span class="nc" id="L107">        quote.recalculate(calculator.estimatedLabour(order), calculator.estimatedParts(usages));</span>
+<span class="nc" id="L108">        auditService.recordFieldChange(ENTITY_TYPE, quoteCode, &quot;labourAmount&quot;, oldLabour,</span>
+<span class="nc" id="L109">                quote.getLabourAmount(), user.getUsername());</span>
+<span class="nc" id="L110">        auditService.recordFieldChange(ENTITY_TYPE, quoteCode, &quot;partsAmount&quot;, oldParts,</span>
+<span class="nc" id="L111">                quote.getPartsAmount(), user.getUsername());</span>
+<span class="nc" id="L112">        return quote;</span>
+    }
+
+    /** Given to the customer: the order becomes QUOTED. */
+    public Quote send(String quoteCode) {
+<span class="fc" id="L117">        AppUser user = requireFrontDesk();</span>
+<span class="fc" id="L118">        Quote quote = getQuote(quoteCode);</span>
+<span class="fc" id="L119">        RepairOrder order = quote.getRepairOrder();</span>
+<span class="fc" id="L120">        requireOrderNotLockedByOthers(order, user);</span>
+<span class="fc" id="L121">        quote.send(now());</span>
+<span class="fc" id="L122">        auditService.recordStatusChange(ENTITY_TYPE, quoteCode, QuoteStatus.DRAFT, QuoteStatus.SENT, user.getUsername());</span>
+<span class="pc bpc" id="L123" title="1 of 2 branches missed.">        if (order.getStatus() == RepairOrderStatus.OPEN) {</span>
+<span class="fc" id="L124">            repairOrderService.transition(order, RepairOrderStatus.QUOTED, user.getUsername());</span>
+        }
+<span class="fc" id="L126">        return quote;</span>
+    }
+
+    /**
+     * The customer accepts: the quote becomes their budget, the order becomes APPROVED and its planned
+     * parts are reserved. Not enough stock for a part = 422 and nothing is approved.
+     */
+    public Quote approve(String quoteCode) {
+<span class="fc" id="L134">        AppUser user = requireFrontDesk();</span>
+<span class="fc" id="L135">        Quote quote = getQuote(quoteCode);</span>
+<span class="fc" id="L136">        RepairOrder order = quote.getRepairOrder();</span>
+<span class="pc bpc" id="L137" title="1 of 2 branches missed.">        if (order.getStatus() != RepairOrderStatus.QUOTED) {</span>
+<span class="nc" id="L138">            throw new InvalidStatusTransitionException(&quot;Repair order &quot; + order.getCode() + &quot; is &quot; + order.getStatus()</span>
+                    + &quot;: only a QUOTED order can have its quote approved&quot;);
+        }
+<span class="fc" id="L141">        requireOrderNotLockedByOthers(order, user);</span>
+<span class="fc" id="L142">        quote.approve(now(), user.getUsername());</span>
+<span class="fc" id="L143">        auditService.record(ENTITY_TYPE, quoteCode, AuditAction.APPROVED, &quot;status&quot;, QuoteStatus.SENT,</span>
+<span class="fc" id="L144">                QuoteStatus.APPROVED, user.getUsername());</span>
+<span class="fc" id="L145">        repairOrderService.transition(order, RepairOrderStatus.APPROVED, user.getUsername());</span>
+<span class="fc" id="L146">        return quote;</span>
+    }
+
+    /** The customer says no. If no other quote is waiting, the order goes back to OPEN for a new quote. */
+    public Quote reject(String quoteCode, String reason) {
+<span class="fc" id="L151">        AppUser user = requireFrontDesk();</span>
+<span class="fc" id="L152">        Quote quote = getQuote(quoteCode);</span>
+<span class="fc" id="L153">        RepairOrder order = quote.getRepairOrder();</span>
+<span class="fc" id="L154">        QuoteStatus before = quote.getStatus();</span>
+<span class="fc" id="L155">        quote.reject(now(), user.getUsername(), reason);</span>
+<span class="fc" id="L156">        auditService.record(ENTITY_TYPE, quoteCode, AuditAction.REJECTED, &quot;status&quot;, before,</span>
+<span class="fc" id="L157">                QuoteStatus.REJECTED, user.getUsername());</span>
+<span class="fc" id="L158">        boolean otherQuoteWaiting = quoteRepository</span>
+<span class="fc" id="L159">                .findByRepairOrder_IdAndStatusIn(order.getId(), EnumSet.of(QuoteStatus.SENT)).stream()</span>
+<span class="pc bnc" id="L160" title="All 2 branches missed.">                .anyMatch(other -&gt; other != quote);</span>
+<span class="pc bpc" id="L161" title="2 of 4 branches missed.">        if (order.getStatus() == RepairOrderStatus.QUOTED &amp;&amp; !otherQuoteWaiting) {</span>
+<span class="fc" id="L162">            requireOrderNotLockedByOthers(order, user);</span>
+<span class="fc" id="L163">            repairOrderService.transition(order, RepairOrderStatus.OPEN, user.getUsername());</span>
+        }
+<span class="fc" id="L165">        return quote;</span>
+    }
+
+    @Transactional(readOnly = true)
+    public Quote getQuote(String code) {
+<span class="pc" id="L170">        return quoteRepository.findByCode(code).orElseThrow(() -&gt; new QuoteNotFoundException(code));</span>
+    }
+
+    /** All quotes of an order, newest first. */
+    @Transactional(readOnly = true)
+    public List&lt;Quote&gt; listForOrder(String orderCode) {
+<span class="fc" id="L176">        RepairOrder order = repairOrderService.getOrder(orderCode);</span>
+<span class="fc" id="L177">        return quoteRepository.findByRepairOrder_IdOrderByIdDesc(order.getId());</span>
+    }
+
+    private AppUser requireFrontDesk() {
+<span class="fc" id="L181">        return accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);</span>
+    }
+
+    private void requireOrderNotLockedByOthers(RepairOrder order, AppUser user) {
+<span class="fc" id="L185">        lockService.requireNotLockedByOthers(RepairOrderService.ORDER_LOCK, order.getCode(), user.getUsername());</span>
+<span class="fc" id="L186">    }</span>
+
+    private LocalDateTime now() {
+<span class="fc" id="L189">        return LocalDateTime.now(clock);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
