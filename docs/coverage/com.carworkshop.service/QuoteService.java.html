@@ -32,7 +32,7 @@ import java.util.Set;
  * create (DRAFT) -&gt; send (SENT, order OPEN -&gt; QUOTED) -&gt; approve (APPROVED, order -&gt; APPROVED, parts reserved)
  *                                                    \-&gt; reject (REJECTED, order back to OPEN)
  * &lt;/pre&gt;
- * Changes: RECEPTIONIST or ADMIN (they record the customer's answer). Reading: everybody.
+ * Changes: RECEPTIONIST or ADMIN (they record the customer's answer). Reading: any signed-in user.
  * A new quote replaces (rejects) any older DRAFT or SENT quote of the same order.
  */
 @Service

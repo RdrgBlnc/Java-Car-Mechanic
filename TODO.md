@@ -173,7 +173,7 @@ This file is the shared implementation checklist for the remaining project work.
 
 - [ ] **D9 – QA lead**
   - [x] 289 test methods in 46 classes, including a real eight-user race on the record lock (`RecordLockConcurrencyTest`) and integration tests of every page and form (`WebPagesTest`, `WebFormsFlowTest`).
-  - [x] Run `mvnw clean package` from a fresh clone and write the result and the JaCoCo service coverage in report §12 (11 Dec: 296 tests green, service 93.2%). Still to repeat on Windows from the final ZIP.
+  - [x] Run `mvnw clean package` from a fresh clone and write the result and the JaCoCo service coverage in report §12 (11 Dec: 327 tests green, service 93.8%). Still to repeat on Windows from the final ZIP.
   - [x] Copy `target/site/jacoco` into `docs/coverage/` for the ZIP.
   - [ ] Build the JAR and start it on another machine (done in another folder on the same Mac, 11 Dec; another machine still to do) (`docs/Team10_RunningInstructions.txt`).
 

@@ -6,7 +6,7 @@ import com.carworkshop.model.enums.AppointmentType;
 
 import java.time.LocalDateTime;
 
-<span class="nc" id="L9">public record AppointmentResponse(</span>
+<span class="fc" id="L9">public record AppointmentResponse(</span>
         String code,
         String customerCode,
         String customerName,
@@ -23,20 +23,20 @@ import java.time.LocalDateTime;
 ) {
 
     public static AppointmentResponse from(Appointment appointment) {
-<span class="nc" id="L26">        return new AppointmentResponse(</span>
-<span class="nc" id="L27">                appointment.getCode(),</span>
-<span class="nc" id="L28">                appointment.getCustomer().getCode(),</span>
-<span class="nc" id="L29">                appointment.getCustomer().getFullName(),</span>
-<span class="nc" id="L30">                appointment.getVehicle().getCode(),</span>
-<span class="nc" id="L31">                appointment.getVehicle().getLicensePlate(),</span>
-<span class="nc" id="L32">                appointment.getMechanic().getCode(),</span>
-<span class="nc" id="L33">                appointment.getMechanic().getFullName(),</span>
-<span class="nc" id="L34">                appointment.getStartTime(),</span>
-<span class="nc" id="L35">                appointment.getEndTime(),</span>
-<span class="nc" id="L36">                appointment.getDurationMinutes(),</span>
-<span class="nc" id="L37">                appointment.getType(),</span>
-<span class="nc" id="L38">                appointment.getStatus(),</span>
-<span class="nc" id="L39">                appointment.getNotes());</span>
+<span class="fc" id="L26">        return new AppointmentResponse(</span>
+<span class="fc" id="L27">                appointment.getCode(),</span>
+<span class="fc" id="L28">                appointment.getCustomer().getCode(),</span>
+<span class="fc" id="L29">                appointment.getCustomer().getFullName(),</span>
+<span class="fc" id="L30">                appointment.getVehicle().getCode(),</span>
+<span class="fc" id="L31">                appointment.getVehicle().getLicensePlate(),</span>
+<span class="fc" id="L32">                appointment.getMechanic().getCode(),</span>
+<span class="fc" id="L33">                appointment.getMechanic().getFullName(),</span>
+<span class="fc" id="L34">                appointment.getStartTime(),</span>
+<span class="fc" id="L35">                appointment.getEndTime(),</span>
+<span class="fc" id="L36">                appointment.getDurationMinutes(),</span>
+<span class="fc" id="L37">                appointment.getType(),</span>
+<span class="fc" id="L38">                appointment.getStatus(),</span>
+<span class="fc" id="L39">                appointment.getNotes());</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

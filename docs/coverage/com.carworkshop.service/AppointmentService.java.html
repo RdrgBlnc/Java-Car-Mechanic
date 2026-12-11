@@ -28,7 +28,7 @@ import java.util.Objects;
 /**
  * F3: create, reschedule, confirm, cancel, complete appointments.
  * Main rule: a mechanic cannot have two appointments at the same time.
- * Reading is open to everybody. Changes: RECEPTIONIST or ADMIN; a MECHANIC may also mark one completed.
+ * Reading: any signed-in user. Changes: RECEPTIONIST or ADMIN; a MECHANIC may also mark one completed.
  */
 @Service
 @Transactional
@@ -131,7 +131,7 @@ public class AppointmentService {
     /** One day's appointments (today if date is null), optionally for one mechanic. */
     @Transactional(readOnly = true)
     public List&lt;Appointment&gt; getAppointmentsForDay(LocalDate date, String mechanicCode) {
-<span class="pc bpc" id="L134" title="1 of 2 branches missed.">        LocalDate day = date != null ? date : LocalDate.now(clock);</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        LocalDate day = date != null ? date : LocalDate.now(clock);</span>
 <span class="fc" id="L135">        LocalDateTime from = day.atStartOfDay();</span>
 <span class="fc" id="L136">        LocalDateTime to = day.plusDays(1).atStartOfDay().minusNanos(1);</span>
 <span class="pc bpc" id="L137" title="3 of 4 branches missed.">        if (mechanicCode == null || mechanicCode.isBlank()) {</span>

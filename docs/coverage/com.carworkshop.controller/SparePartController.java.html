@@ -40,7 +40,7 @@ public class SparePartController {
     @GetMapping
     public List&lt;SparePartResponse&gt; list(@RequestParam(required = false) String search,
                                         @RequestParam(defaultValue = &quot;false&quot;) boolean lowStock) {
-<span class="nc" id="L43">        return sparePartService.listParts(search, lowStock).stream().map(SparePartResponse::from).toList();</span>
+<span class="fc" id="L43">        return sparePartService.listParts(search, lowStock).stream().map(SparePartResponse::from).toList();</span>
     }
 
     @GetMapping(&quot;/{code}&quot;)

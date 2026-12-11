@@ -5,7 +5,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
-/** C6 (bonus): the administration dashboard as a Thymeleaf page. Read-only, so no user header is needed. */
+/** C6 (bonus): the administration dashboard as a Thymeleaf page. A signed-in user is required. */
 @Controller
 public class DashboardController {
 

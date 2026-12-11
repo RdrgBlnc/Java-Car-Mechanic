@@ -41,12 +41,12 @@ public class MechanicController {
     /** GET /api/mechanics?specialty=ENGINE  (no specialty = all active mechanics) */
     @GetMapping
     public List&lt;MechanicResponse&gt; list(@RequestParam(required = false) Specialty specialty) {
-<span class="nc" id="L44">        return mechanicService.listActiveMechanics(specialty).stream().map(MechanicResponse::from).toList();</span>
+<span class="fc" id="L44">        return mechanicService.listActiveMechanics(specialty).stream().map(MechanicResponse::from).toList();</span>
     }
 
     @GetMapping(&quot;/{code}&quot;)
     public MechanicResponse get(@PathVariable String code) {
-<span class="nc" id="L49">        return MechanicResponse.from(mechanicService.getMechanic(code));</span>
+<span class="fc" id="L49">        return MechanicResponse.from(mechanicService.getMechanic(code));</span>
     }
 
     @PatchMapping(&quot;/{code}/hourly-rate&quot;)

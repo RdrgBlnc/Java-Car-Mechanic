@@ -43,13 +43,13 @@ public class InvoiceController {
 
     @GetMapping(&quot;/repair-orders/{code}/invoice&quot;)
     public InvoiceResponse getForOrder(@PathVariable String code) {
-<span class="nc" id="L46">        return InvoiceResponse.from(invoiceService.getInvoiceForOrder(code));</span>
+<span class="fc" id="L46">        return InvoiceResponse.from(invoiceService.getInvoiceForOrder(code));</span>
     }
 
     /** GET /api/invoices  |  GET /api/invoices?outstanding=true */
     @GetMapping(&quot;/invoices&quot;)
     public List&lt;InvoiceResponse&gt; list(@RequestParam(defaultValue = &quot;false&quot;) boolean outstanding) {
-<span class="nc" id="L52">        return invoiceService.listInvoices(outstanding).stream().map(InvoiceResponse::from).toList();</span>
+<span class="fc" id="L52">        return invoiceService.listInvoices(outstanding).stream().map(InvoiceResponse::from).toList();</span>
     }
 
     @GetMapping(&quot;/invoices/{invoiceCode}&quot;)
@@ -65,7 +65,7 @@ public class InvoiceController {
 
     @GetMapping(&quot;/invoices/{invoiceCode}/payments&quot;)
     public List&lt;PaymentResponse&gt; payments(@PathVariable String invoiceCode) {
-<span class="nc" id="L68">        return paymentService.listPayments(invoiceCode).stream().map(PaymentResponse::from).toList();</span>
+<span class="fc" id="L68">        return paymentService.listPayments(invoiceCode).stream().map(PaymentResponse::from).toList();</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

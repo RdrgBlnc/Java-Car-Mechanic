@@ -40,11 +40,11 @@ import java.util.List;
 <span class="fc" id="L40">        Boolean paintRequired = null;</span>
 <span class="fc" id="L41">        String electricalSystem = null;</span>
 <span class="fc" id="L42">        String faultCode = null;</span>
-<span class="pc bpc" id="L43" title="1 of 2 branches missed.">        if (job instanceof EngineJob engine) {</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (job instanceof EngineJob engine) {</span>
 <span class="fc" id="L44">            component = engine.getComponent();</span>
-<span class="nc bnc" id="L45" title="All 2 branches missed.">        } else if (job instanceof BodyworkJob bodywork) {</span>
-<span class="nc" id="L46">            bodyArea = bodywork.getBodyArea();</span>
-<span class="nc" id="L47">            paintRequired = bodywork.isPaintRequired();</span>
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">        } else if (job instanceof BodyworkJob bodywork) {</span>
+<span class="fc" id="L46">            bodyArea = bodywork.getBodyArea();</span>
+<span class="fc" id="L47">            paintRequired = bodywork.isPaintRequired();</span>
 <span class="nc bnc" id="L48" title="All 2 branches missed.">        } else if (job instanceof ElectricalJob electrical) {</span>
 <span class="nc" id="L49">            electricalSystem = electrical.getElectricalSystem();</span>
 <span class="nc" id="L50">            faultCode = electrical.getFaultCode();</span>

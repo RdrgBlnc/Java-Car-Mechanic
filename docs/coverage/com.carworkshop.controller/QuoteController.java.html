@@ -36,12 +36,12 @@ public class QuoteController {
 
     @GetMapping(&quot;/repair-orders/{code}/quotes&quot;)
     public List&lt;QuoteResponse&gt; listForOrder(@PathVariable String code) {
-<span class="nc" id="L39">        return quoteService.listForOrder(code).stream().map(QuoteResponse::from).toList();</span>
+<span class="fc" id="L39">        return quoteService.listForOrder(code).stream().map(QuoteResponse::from).toList();</span>
     }
 
     @GetMapping(&quot;/quotes/{quoteCode}&quot;)
     public QuoteResponse get(@PathVariable String quoteCode) {
-<span class="nc" id="L44">        return QuoteResponse.from(quoteService.getQuote(quoteCode));</span>
+<span class="fc" id="L44">        return QuoteResponse.from(quoteService.getQuote(quoteCode));</span>
     }
 
     @PostMapping(&quot;/quotes/{quoteCode}/recalculate&quot;)

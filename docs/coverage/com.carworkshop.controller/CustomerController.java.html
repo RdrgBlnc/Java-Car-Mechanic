@@ -45,7 +45,7 @@ public class CustomerController {
     /** GET /api/customers?search=smith  (no search = all customers) */
     @GetMapping
     public List&lt;CustomerResponse&gt; search(@RequestParam(required = false) String search) {
-<span class="nc" id="L48">        return customerService.searchCustomers(search).stream().map(CustomerResponse::from).toList();</span>
+<span class="fc" id="L48">        return customerService.searchCustomers(search).stream().map(CustomerResponse::from).toList();</span>
     }
 
     @GetMapping(&quot;/{code}&quot;)
@@ -66,7 +66,7 @@ public class CustomerController {
 
     @GetMapping(&quot;/{code}/vehicles&quot;)
     public List&lt;VehicleResponse&gt; getVehicles(@PathVariable String code) {
-<span class="nc" id="L69">        return vehicleService.getVehiclesOfCustomer(code).stream().map(VehicleResponse::from).toList();</span>
+<span class="fc" id="L69">        return vehicleService.getVehiclesOfCustomer(code).stream().map(VehicleResponse::from).toList();</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

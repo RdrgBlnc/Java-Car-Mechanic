@@ -28,13 +28,13 @@ public class VehicleController {
 
     @GetMapping(&quot;/{code}&quot;)
     public VehicleResponse get(@PathVariable String code) {
-<span class="nc" id="L31">        return VehicleResponse.from(vehicleService.getVehicle(code));</span>
+<span class="fc" id="L31">        return VehicleResponse.from(vehicleService.getVehicle(code));</span>
     }
 
     /** GET /api/vehicles?plate=1234-ABC */
     @GetMapping
     public VehicleResponse findByPlate(@RequestParam String plate) {
-<span class="nc" id="L37">        return VehicleResponse.from(vehicleService.findByLicensePlate(plate));</span>
+<span class="fc" id="L37">        return VehicleResponse.from(vehicleService.findByLicensePlate(plate));</span>
     }
 
     @PutMapping(&quot;/{code}&quot;)

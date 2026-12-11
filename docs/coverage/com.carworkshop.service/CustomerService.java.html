@@ -20,7 +20,7 @@ import java.util.Map;
 
 /**
  * F1: register, search, view and update customers.
- * Reading is open to everybody; registering and updating: RECEPTIONIST or ADMIN.
+ * Reading requires a signed-in user; registering and updating: RECEPTIONIST or ADMIN.
  */
 @Service
 @Transactional
@@ -58,62 +58,64 @@ public class CustomerService {
     /** Other services use this to load a customer: it never returns null. */
     @Transactional(readOnly = true)
     public Customer getCustomer(String code) {
-<span class="fc" id="L61">        return customerRepository.findByCode(code)</span>
-<span class="fc" id="L62">                .orElseThrow(() -&gt; new CustomerNotFoundException(code));</span>
+<span class="fc" id="L61">        accessPolicy.requireCurrentUser();</span>
+<span class="fc" id="L62">        return customerRepository.findByCode(code)</span>
+<span class="fc" id="L63">                .orElseThrow(() -&gt; new CustomerNotFoundException(code));</span>
     }
 
     /** Blank term = all customers, sorted by last name. */
     @Transactional(readOnly = true)
     public List&lt;Customer&gt; searchCustomers(String term) {
-<span class="fc bfc" id="L68" title="All 4 branches covered.">        if (term == null || term.isBlank()) {</span>
-<span class="fc" id="L69">            return customerRepository.findAllByOrderByLastNameAscFirstNameAsc();</span>
+<span class="fc" id="L69">        accessPolicy.requireCurrentUser();</span>
+<span class="fc bfc" id="L70" title="All 4 branches covered.">        if (term == null || term.isBlank()) {</span>
+<span class="fc" id="L71">            return customerRepository.findAllByOrderByLastNameAscFirstNameAsc();</span>
         }
-<span class="fc" id="L71">        return customerRepository.search(term.trim());</span>
+<span class="fc" id="L73">        return customerRepository.search(term.trim());</span>
     }
 
     public Customer updateCustomer(String code, CustomerRequest request, String performedBy) {
-<span class="fc" id="L75">        accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);</span>
-<span class="fc" id="L76">        Customer customer = getCustomer(code);</span>
-<span class="fc" id="L77">        ensureEmailIsFree(request.email(), customer.getEmail());</span>
+<span class="fc" id="L77">        accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);</span>
+<span class="fc" id="L78">        Customer customer = getCustomer(code);</span>
+<span class="fc" id="L79">        ensureEmailIsFree(request.email(), customer.getEmail());</span>
 
-<span class="fc" id="L79">        Map&lt;String, String&gt; before = snapshot(customer);</span>
-<span class="fc" id="L80">        customer.updateContactDetails(request.firstName(), request.lastName(), request.phone(),</span>
-<span class="fc" id="L81">                request.email(), request.address());</span>
-<span class="fc" id="L82">        customer.changeNotes(request.notes());</span>
-<span class="fc" id="L83">        Map&lt;String, String&gt; after = snapshot(customer);</span>
+<span class="fc" id="L81">        Map&lt;String, String&gt; before = snapshot(customer);</span>
+<span class="fc" id="L82">        customer.updateContactDetails(request.firstName(), request.lastName(), request.phone(),</span>
+<span class="fc" id="L83">                request.email(), request.address());</span>
+<span class="fc" id="L84">        customer.changeNotes(request.notes());</span>
+<span class="fc" id="L85">        Map&lt;String, String&gt; after = snapshot(customer);</span>
 
-<span class="fc" id="L85">        before.forEach((field, oldValue) -&gt; {</span>
-<span class="fc" id="L86">            String newValue = after.get(field);</span>
-<span class="fc bfc" id="L87" title="All 2 branches covered.">            if (!AuditService.sameValue(oldValue, newValue)) {</span>
-<span class="fc" id="L88">                auditService.recordFieldChange(ENTITY_TYPE, code, field, oldValue, newValue, performedBy);</span>
+<span class="fc" id="L87">        before.forEach((field, oldValue) -&gt; {</span>
+<span class="fc" id="L88">            String newValue = after.get(field);</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">            if (!AuditService.sameValue(oldValue, newValue)) {</span>
+<span class="fc" id="L90">                auditService.recordFieldChange(ENTITY_TYPE, code, field, oldValue, newValue, performedBy);</span>
             }
-<span class="fc" id="L90">        });</span>
-<span class="fc" id="L91">        return customer;</span>
+<span class="fc" id="L92">        });</span>
+<span class="fc" id="L93">        return customer;</span>
     }
 
     private void ensureEmailIsFree(String newEmail, String currentEmail) {
-<span class="pc bpc" id="L95" title="2 of 4 branches missed.">        if (newEmail == null || newEmail.isBlank()) {</span>
-<span class="nc" id="L96">            return;</span>
+<span class="pc bpc" id="L97" title="2 of 4 branches missed.">        if (newEmail == null || newEmail.isBlank()) {</span>
+<span class="nc" id="L98">            return;</span>
         }
-<span class="fc" id="L98">        String normalized = newEmail.trim().toLowerCase(Locale.ROOT);</span>
-<span class="fc bfc" id="L99" title="All 2 branches covered.">        if (normalized.equalsIgnoreCase(currentEmail)) {</span>
-<span class="fc" id="L100">            return;</span>
+<span class="fc" id="L100">        String normalized = newEmail.trim().toLowerCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        if (normalized.equalsIgnoreCase(currentEmail)) {</span>
+<span class="fc" id="L102">            return;</span>
         }
-<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (customerRepository.existsByEmailIgnoreCase(normalized)) {</span>
-<span class="fc" id="L103">            throw new DuplicateResourceException(ENTITY_TYPE, &quot;email&quot;, normalized);</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        if (customerRepository.existsByEmailIgnoreCase(normalized)) {</span>
+<span class="fc" id="L105">            throw new DuplicateResourceException(ENTITY_TYPE, &quot;email&quot;, normalized);</span>
         }
-<span class="fc" id="L105">    }</span>
+<span class="fc" id="L107">    }</span>
 
     /** LinkedHashMap because values can be null (Map.of does not allow null). */
     private static Map&lt;String, String&gt; snapshot(Customer customer) {
-<span class="fc" id="L109">        Map&lt;String, String&gt; values = new LinkedHashMap&lt;&gt;();</span>
-<span class="fc" id="L110">        values.put(&quot;firstName&quot;, customer.getFirstName());</span>
-<span class="fc" id="L111">        values.put(&quot;lastName&quot;, customer.getLastName());</span>
-<span class="fc" id="L112">        values.put(&quot;phone&quot;, customer.getPhone());</span>
-<span class="fc" id="L113">        values.put(&quot;email&quot;, customer.getEmail());</span>
-<span class="fc" id="L114">        values.put(&quot;address&quot;, customer.getAddress());</span>
-<span class="fc" id="L115">        values.put(&quot;notes&quot;, customer.getNotes());</span>
-<span class="fc" id="L116">        return values;</span>
+<span class="fc" id="L111">        Map&lt;String, String&gt; values = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L112">        values.put(&quot;firstName&quot;, customer.getFirstName());</span>
+<span class="fc" id="L113">        values.put(&quot;lastName&quot;, customer.getLastName());</span>
+<span class="fc" id="L114">        values.put(&quot;phone&quot;, customer.getPhone());</span>
+<span class="fc" id="L115">        values.put(&quot;email&quot;, customer.getEmail());</span>
+<span class="fc" id="L116">        values.put(&quot;address&quot;, customer.getAddress());</span>
+<span class="fc" id="L117">        values.put(&quot;notes&quot;, customer.getNotes());</span>
+<span class="fc" id="L118">        return values;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

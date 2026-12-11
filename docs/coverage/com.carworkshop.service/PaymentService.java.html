@@ -68,8 +68,8 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public List&lt;Payment&gt; listPayments(String invoiceCode) {
-<span class="nc" id="L71">        Invoice invoice = invoiceService.getInvoice(invoiceCode);</span>
-<span class="nc" id="L72">        return paymentRepository.findByInvoice_IdOrderByIdAsc(invoice.getId());</span>
+<span class="fc" id="L71">        Invoice invoice = invoiceService.getInvoice(invoiceCode);</span>
+<span class="fc" id="L72">        return paymentRepository.findByInvoice_IdOrderByIdAsc(invoice.getId());</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

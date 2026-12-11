@@ -5,7 +5,7 @@ import com.carworkshop.model.enums.Specialty;
 
 import java.math.BigDecimal;
 
-<span class="nc" id="L8">public record MechanicResponse(</span>
+<span class="fc" id="L8">public record MechanicResponse(</span>
         String code,
         String fullName,
         Specialty specialty,
@@ -14,12 +14,12 @@ import java.math.BigDecimal;
 ) {
 
     public static MechanicResponse from(Mechanic mechanic) {
-<span class="nc" id="L17">        return new MechanicResponse(</span>
-<span class="nc" id="L18">                mechanic.getCode(),</span>
-<span class="nc" id="L19">                mechanic.getFullName(),</span>
-<span class="nc" id="L20">                mechanic.getSpecialty(),</span>
-<span class="nc" id="L21">                mechanic.getHourlyRate(),</span>
-<span class="nc" id="L22">                mechanic.isActive());</span>
+<span class="fc" id="L17">        return new MechanicResponse(</span>
+<span class="fc" id="L18">                mechanic.getCode(),</span>
+<span class="fc" id="L19">                mechanic.getFullName(),</span>
+<span class="fc" id="L20">                mechanic.getSpecialty(),</span>
+<span class="fc" id="L21">                mechanic.getHourlyRate(),</span>
+<span class="fc" id="L22">                mechanic.isActive());</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

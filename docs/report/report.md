@@ -174,7 +174,7 @@ Thymeleaf pages share one fragment for the logo, navigation, signed-in user and 
 
 ## 12. Testing summary
 
-**46 test classes, 289 test methods (296 test runs, counting each case of the parameterized tests)**,
+**48 test classes, 295 test methods (327 test runs, counting each case of the parameterized tests)**,
 run with `mvnw clean test`. Tests follow Arrange / Act / Assert,
 name the behaviour (`calculateForOrder_rejectsOrderThatIsCompletedButNotInvoiced`) and use
 `assertThrows`. Unit tests use Mockito; integration tests (bonus) start the whole app with MockMvc and
@@ -182,10 +182,10 @@ H2. JaCoCo report: `docs/coverage/index.html`.
 
 | Check | Result |
 |---------------------------------------------|---------------------------------------------------|
-| `mvnw clean package` on a fresh clone (11 Dec 2026, macOS, Java 21.0.13) | Build succeeded: 296 tests run, 0 failures, 0 errors, 0 skipped |
-| JaCoCo line coverage, `service` package (target ≥ 70%) | **93.2%** (82.6% of branches); `service.pricing` 100%, `service.notification` 91.9% |
-| JaCoCo line coverage, whole project | 89.5% (76.1% of branches) |
-| JAR copied to another folder and started with `java -jar` | Started in about 2 s with the demo data; pages, REST API and Swagger UI answered |
+| `mvnw clean package` on a fresh clone (11 Dec 2026, macOS, Java 21.0.13) | Build succeeded: 327 tests run, 0 failures, 0 errors, 0 skipped |
+| JaCoCo line coverage, `service` package (target ≥ 70%) | **93.8%** (82.9% of branches); `service.pricing` 100%, `service.notification` 94.2% |
+| JaCoCo line coverage, whole project | 91.3% (77.4% of branches) |
+| JAR copied to another folder and started with `java -jar` | Started in about 2 s with the demo data; without a user, pages go to the sign-in page and `/api` answers 403; signed in, pages, REST API and Swagger UI answered |
 
 | Area | Tests | Edge / error cases |
 |------------------|----------------------------------------|------------------------------------------|

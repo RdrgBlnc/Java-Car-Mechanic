@@ -97,13 +97,13 @@ public class NotificationService {
 
     /** Filters are optional: reference prefix (RO-1001, APT-1001) first, then type. */
     public List&lt;NotificationLog&gt; history(String reference, NotificationType type) {
-<span class="pc bpc" id="L100" title="2 of 4 branches missed.">        if (reference != null &amp;&amp; !reference.isBlank()) {</span>
+<span class="pc bpc" id="L100" title="1 of 4 branches missed.">        if (reference != null &amp;&amp; !reference.isBlank()) {</span>
 <span class="fc" id="L101">            return notificationLogRepository.findByReferenceCodeStartingWithOrderBySentAtDesc(reference.trim());</span>
         }
-<span class="nc bnc" id="L103" title="All 2 branches missed.">        if (type != null) {</span>
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">        if (type != null) {</span>
 <span class="nc" id="L104">            return notificationLogRepository.findByTypeOrderBySentAtDesc(type);</span>
         }
-<span class="nc" id="L106">        return notificationLogRepository.findAllByOrderBySentAtDesc();</span>
+<span class="fc" id="L106">        return notificationLogRepository.findAllByOrderBySentAtDesc();</span>
     }
 
     // ---------- Messages ----------

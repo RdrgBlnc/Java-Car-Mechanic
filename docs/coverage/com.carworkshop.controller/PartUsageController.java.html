@@ -57,7 +57,7 @@ public class PartUsageController {
 
     @GetMapping(&quot;/parts&quot;)
     public List&lt;PartUsageResponse&gt; listParts(@PathVariable String code) {
-<span class="nc" id="L60">        return partUsageService.listForOrder(code).stream().map(PartUsageResponse::from).toList();</span>
+<span class="fc" id="L60">        return partUsageService.listForOrder(code).stream().map(PartUsageResponse::from).toList();</span>
     }
 
     /** Estimate vs quote vs actual vs invoiced vs paid. */
