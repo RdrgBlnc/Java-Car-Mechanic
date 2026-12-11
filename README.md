@@ -4,6 +4,8 @@
 
 Final project (CP2), Team 10. Spring Boot 3 + Java 21 + Maven + H2 + Thymeleaf.
 
+Git repository: https://github.com/RdrgBlnc/Java-Car-Mechanic.git
+
 Submitted as `Team10_FinalProject.zip`. Where to find each part in this folder:
 
 | What | Where |
