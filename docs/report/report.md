@@ -39,8 +39,9 @@ Full list: `docs/report/requirements.md`.
 | FINANCE | `finance1` | Invoices, payments, hourly rates, mechanic pay, audit log |
 | ADMIN | `admin1` | Everything; force-releases locks |
 
-Every web page and customer read requires a signed-in user; every change checks the role in the service
-layer (403 otherwise).
+Nothing can be read anonymously: every web page needs a signed-in user (otherwise the sign-in page) and
+every `/api` call a known `X-User-Id` (otherwise 403). Every change checks the role in the service layer
+(403 otherwise).
 
 | ID | Feature | Summary |
 |-----|--------------------|---------------------------------------------------------------------------|
@@ -164,11 +165,11 @@ Thymeleaf pages share one fragment for the logo, navigation, signed-in user and 
 
 | Page | What you can do | Who |
 |-------------------------|--------------------------------------------------|-------------------------|
-| `/login`, `/dashboard` | Sign in; today's appointments, active orders, low stock, money owed | everybody |
+| `/login`, `/dashboard` | Sign in; today's appointments, active orders, low stock, money owed | any signed-in user |
 | `/customers`, `/appointments` | Register customers and vehicles; book and manage appointments | receptionist, admin |
 | `/repair-orders` | Lock, status, jobs, mechanics, hours, parts, quotes, invoice, payments | per action |
 | `/parts` | Add parts, receive stock, low-stock filter | parts manager, admin |
-| `/invoices`, `/mechanics` | Invoices owed; register mechanics, change rates | everybody / finance, admin |
+| `/invoices`, `/mechanics` | Invoices owed; register mechanics, change rates | any signed-in user / finance, admin |
 | `/mechanic-pay`, `/audit` | Pay worksheet and rule; audit log | finance, admin |
 
 ## 12. Testing summary
@@ -192,13 +193,14 @@ H2. JaCoCo report: `docs/coverage/index.html`.
 | Pay rules | `PercentageRuleTest`, `MechanicPayServiceTest` | negative, > 100%, not invoiced, split rounding |
 | Appointments | `AppointmentServiceTest` | overlap, touching slots, cancelled ignored |
 | Record locking | `RecordLockServiceTest`, `RecordLockConcurrencyTest` | other holder, expired; 8 users at once → one wins |
-| Roles | `AccessPolicyTest`, `RepairOrderServiceTest` | engine mechanic on a bodywork job → 403 |
+| Roles and sign-in | `AccessPolicyTest`, `RepairOrderServiceTest`, `ApiSignInIntegrationTest`, `ApiSignInInterceptorTest` | engine mechanic on a bodywork job → 403; every `/api` read without a user → 403 |
 | Validation | `RequestValidationTest`, `GlobalExceptionHandlerTest` | 400 with `fieldErrors` |
-| Web | `WebPagesTest`, `WebFormsFlowTest` | full order through the forms; wrong role; unknown code |
+| Web | `WebPagesTest`, `WebFormsFlowTest` | full order through the forms; not signed in → sign-in page; wrong role; unknown code |
 
 ## 13. Known limitations and future work
 
-- **No passwords.** Sign-in and the `X-User-Id` header trust the user; next step is Spring Security.
+- **No passwords.** Sign-in and the `X-User-Id` header trust the user: anyone who knows a username can act
+  as that user. Next step: Spring Security with BCrypt-hashed passwords.
 - **Locks** stay up to 15 minutes if a browser is closed without "Finish editing".
 - **Mechanic pay** is calculated, not stored, with one rule for all mechanics. **No VAT.**
 - **H2 file database:** one app instance, no backups, `ddl-auto=update` instead of migrations.

@@ -38,7 +38,7 @@ Or during development: `./mvnw spring-boot:run`
 
 Then open:
 
-- Web pages: http://localhost:8080 (dashboard). **Sign in** at http://localhost:8080/login with one of the
+- Web pages: http://localhost:8080 (dashboard; you are sent to the sign-in page first). **Sign in** at http://localhost:8080/login with one of the
   demo users (no password): `reception1`, `engine1`, `body1`, `electric1`, `parts1`, `finance1`, `admin1`.
 - Pages: `/customers`, `/customers/{code}`, `/appointments`, `/repair-orders`, `/repair-orders/{code}`,
   `/parts`, `/invoices`, `/mechanics`, `/mechanic-pay`, `/audit`. Each page has forms for the work of
@@ -108,7 +108,8 @@ docs/
 
 ## API implemented so far (Person A)
 
-All pages and customer reads require a signed-in user. Changes need the `X-User-Id` header with a
+Every page needs a signed-in user (otherwise you are sent to `/login`) and every `/api` call, reads included,
+needs the `X-User-Id` header with a known user (otherwise 403). Changes need the `X-User-Id` header with a
 RECEPTIONIST or ADMIN user (the hourly rate: FINANCE or ADMIN; completing an appointment: also MECHANIC),
 otherwise 403.
 

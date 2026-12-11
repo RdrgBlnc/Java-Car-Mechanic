@@ -8,6 +8,7 @@
 
 ### 1. The rule in use (the default from application.properties: "defaultRule": true)
 GET http://localhost:8080/api/mechanic-pay/rule
+X-User-Id: finance1
 
 ### 2. Pay for one order -> 60% of the invoiced labour, split by hours between its mechanics
 GET http://localhost:8080/api/repair-orders/RO-1001/mechanic-pay

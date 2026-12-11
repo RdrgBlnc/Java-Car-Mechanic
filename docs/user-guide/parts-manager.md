@@ -5,7 +5,7 @@ and use parts during the work, like a mechanic.
 
 > Until login is added (D7), every request identifies the user with the header `X-User-Id`,
 > for example `X-User-Id: parts1`. Changes to the catalogue and the stock need the role PARTS_MANAGER
-> or ADMIN (otherwise 403). Reading the catalogue is open to everybody.
+> or ADMIN (otherwise 403). Reading the catalogue needs any signed-in user.
 
 ## 1. How the stock works
 

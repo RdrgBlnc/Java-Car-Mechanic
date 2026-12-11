@@ -177,12 +177,15 @@ X-User-Id: engine1
 
 ### 24. View the order: jobs, mechanics, hours per mechanic, total hours
 GET http://localhost:8080/api/repair-orders/RO-1001
+X-User-Id: reception1
 
 ### 25. All work logs of the order
 GET http://localhost:8080/api/repair-orders/RO-1001/work-logs
+X-User-Id: reception1
 
 ### 26. Notifications sent for the order (one CAR_READY)
 GET http://localhost:8080/api/notifications?reference=RO-1001
+X-User-Id: reception1
 
 ### 27. Book an appointment for TOMORROW (change the date) so it falls in the 24-hour reminder window
 POST http://localhost:8080/api/appointments
@@ -208,6 +211,7 @@ X-User-Id: reception1
 
 ### 27d. The reminder in the notification history
 GET http://localhost:8080/api/notifications?type=APPOINTMENT_REMINDER
+X-User-Id: reception1
 
 ### 27e. Finance cannot trigger reminders -> 403
 POST http://localhost:8080/api/notifications/appointment-reminders
@@ -215,6 +219,7 @@ X-User-Id: finance1
 
 ### 28. All orders a mechanic works on
 GET http://localhost:8080/api/repair-orders?mechanic=MEC-001
+X-User-Id: reception1
 
 ### 29. Release your locks when done
 DELETE http://localhost:8080/api/repair-orders/RO-1001/lock

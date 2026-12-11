@@ -33,7 +33,7 @@ Extra difficulty from the topic: **spare-parts stock** (reserve, use, release, n
 | FINANCE | `finance1` | Reviews costs, issues invoices, records payments, changes hourly rates, configures payment rules, calculates mechanic pay |
 | ADMIN | `admin1` | Manages users and roles, links mechanics to users, can force-release locks, reads the audit log |
 
-Everybody can read; every change checks the role in the service layer (`AccessPolicy`) and returns 403 otherwise.
+Every user must sign in (web) or send `X-User-Id` (API) to read; every change checks the role in the service layer (`AccessPolicy`) and returns 403 otherwise.
 
 ## 3. Functional requirements
 

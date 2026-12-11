@@ -28,7 +28,7 @@ import java.util.Objects;
 /**
  * F3: create, reschedule, confirm, cancel, complete appointments.
  * Main rule: a mechanic cannot have two appointments at the same time.
- * Reading is open to everybody. Changes: RECEPTIONIST or ADMIN; a MECHANIC may also mark one completed.
+ * Reading: any signed-in user. Changes: RECEPTIONIST or ADMIN; a MECHANIC may also mark one completed.
  */
 @Service
 @Transactional

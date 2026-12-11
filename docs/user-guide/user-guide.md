@@ -39,9 +39,10 @@ again from the demo data, stop the application and delete the `data` folder.
 
 3. Your name and role appear in the navigation bar. **Sign out** returns to the sign-in page.
 
-There are no passwords in this version (the same trust as the `X-User-Id` header of the API). Anybody
-can read the pages without signing in, except **Mechanic pay** and **Audit log**. Every change checks
-your role: if you are not allowed, the page shows a red message with the reason and nothing is saved.
+There are no passwords in this version (the same trust as the `X-User-Id` header of the API). You must
+sign in to see any page: opening a page without signing in takes you to the sign-in page. **Mechanic pay**
+and **Audit log** also need a FINANCE or ADMIN user. Every change checks your role: if you are not allowed,
+the page shows a red message with the reason and nothing is saved.
 
 **Messages.** After every form you come back to a page with a green message (done), an amber one
 (done, but look at this, e.g. the cost is above the quote) or a red one (refused, with the reason).

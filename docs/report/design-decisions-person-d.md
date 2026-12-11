@@ -48,7 +48,7 @@ wrong default stops the application at start-up. Every change is written to the 
 
 | Action | Allowed |
 |---|---|
-| See the rule | everybody |
+| See the rule | any signed-in user |
 | Change the rule | FINANCE, ADMIN |
 | Pay of one order (all its mechanics) | FINANCE, ADMIN |
 | Pay worksheet for a period (`/api/mechanic-pay`) | FINANCE, ADMIN (everybody, or `?mechanic=`); a MECHANIC only their own lines |

@@ -35,7 +35,7 @@ jobs or no jobs. Services add the checks that need other data (who the user is, 
 | INVOICED / CLOSED | not through the status endpoint: billing calls `transition(...)` |
 | Link a mechanic to a user | ADMIN |
 | Send reminders now | RECEPTIONIST, ADMIN |
-| Read anything | everybody |
+| Read anything | any signed-in user |
 
 ADMIN is not allowed everything automatically: each action lists its roles explicitly, so a
 permission is never granted by accident. Refusals are `UnauthorizedActionException` → 403.

@@ -18,8 +18,6 @@
 
 <main>
     <div data-th-replace="~{fragments :: messages}"></div>
-    <p class="hint" data-th-if="${currentUser == null}">You are not signed in: you can read every page except mechanic pay
-        and the audit log. <a data-th-href="@{/login}">Sign in</a> to book appointments, open orders, invoice and more.</p>
     <section class="tiles">
         <a class="tile" data-th-href="@{/customers}">
             <span class="label">Registered customers</span>
