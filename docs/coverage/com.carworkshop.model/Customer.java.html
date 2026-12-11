@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Customer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.model</a> &gt; <span class="el_source">Customer.java</span></div><h1>Customer.java</h1><pre class="source lang-java linenums">package com.carworkshop.model;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+import static com.carworkshop.model.DomainValidation.optionalText;
+import static com.carworkshop.model.DomainValidation.requireNonNull;
+import static com.carworkshop.model.DomainValidation.requireText;
+
+/** A workshop customer. One customer can own several vehicles. */
+@Entity
+@Table(name = &quot;customers&quot;)
+public class Customer {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    /** Business ID shown to users, e.g. CUS-0001. */
+    @Column(unique = true, length = 20)
+    private String code;
+
+    @Column(nullable = false, length = 60)
+    private String firstName;
+
+    @Column(nullable = false, length = 60)
+    private String lastName;
+
+    @Column(nullable = false, length = 20)
+    private String phone;
+
+    @Column(length = 120)
+    private String email;
+
+    @Column(length = 200)
+    private String address;
+
+    @Column(length = 500)
+    private String notes;
+
+    @Column(nullable = false)
+    private LocalDate registrationDate;
+
+<span class="fc" id="L57">    @OneToMany(mappedBy = &quot;customer&quot;, cascade = CascadeType.ALL, orphanRemoval = true)</span>
+    @OrderBy(&quot;id ASC&quot;)
+    private List&lt;Vehicle&gt; vehicles = new ArrayList&lt;&gt;();
+
+    /** Required by JPA only. */
+<span class="fc" id="L62">    protected Customer() {</span>
+<span class="fc" id="L63">    }</span>
+
+    public Customer(String firstName, String lastName, String phone, String email,
+<span class="fc" id="L66">                    String address, LocalDate registrationDate) {</span>
+<span class="fc" id="L67">        applyContactDetails(firstName, lastName, phone, email, address);</span>
+<span class="fc" id="L68">        this.registrationDate = requireNonNull(registrationDate, &quot;Registration date&quot;);</span>
+<span class="fc" id="L69">    }</span>
+
+    public void assignCode(String code) {
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">        if (this.code != null) {</span>
+<span class="nc" id="L73">            throw new IllegalStateException(&quot;Customer already has code &quot; + this.code);</span>
+        }
+<span class="fc" id="L75">        this.code = requireText(code, &quot;Customer code&quot;);</span>
+<span class="fc" id="L76">    }</span>
+
+    public void updateContactDetails(String firstName, String lastName, String phone,
+                                     String email, String address) {
+<span class="fc" id="L80">        applyContactDetails(firstName, lastName, phone, email, address);</span>
+<span class="fc" id="L81">    }</span>
+
+    public void changeNotes(String notes) {
+<span class="fc" id="L84">        this.notes = optionalText(notes);</span>
+<span class="fc" id="L85">    }</span>
+
+    /** Called only by the Vehicle constructor, to keep both sides of the relation in sync. */
+    void registerVehicle(Vehicle vehicle) {
+<span class="fc" id="L89">        vehicles.add(vehicle);</span>
+<span class="fc" id="L90">    }</span>
+
+    private void applyContactDetails(String firstName, String lastName, String phone,
+                                     String email, String address) {
+<span class="fc" id="L94">        this.firstName = requireText(firstName, &quot;First name&quot;);</span>
+<span class="fc" id="L95">        this.lastName = requireText(lastName, &quot;Last name&quot;);</span>
+<span class="fc" id="L96">        this.phone = requireText(phone, &quot;Phone&quot;);</span>
+<span class="fc" id="L97">        String cleanEmail = optionalText(email);</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        this.email = cleanEmail == null ? null : cleanEmail.toLowerCase(Locale.ROOT);</span>
+<span class="fc" id="L99">        this.address = optionalText(address);</span>
+<span class="fc" id="L100">    }</span>
+
+    public String getFullName() {
+<span class="fc" id="L103">        return firstName + &quot; &quot; + lastName;</span>
+    }
+
+    public Long getId() {
+<span class="fc" id="L107">        return id;</span>
+    }
+
+    public String getCode() {
+<span class="fc" id="L111">        return code;</span>
+    }
+
+    public String getFirstName() {
+<span class="fc" id="L115">        return firstName;</span>
+    }
+
+    public String getLastName() {
+<span class="fc" id="L119">        return lastName;</span>
+    }
+
+    public String getPhone() {
+<span class="fc" id="L123">        return phone;</span>
+    }
+
+    public String getEmail() {
+<span class="fc" id="L127">        return email;</span>
+    }
+
+    public String getAddress() {
+<span class="fc" id="L131">        return address;</span>
+    }
+
+    public String getNotes() {
+<span class="fc" id="L135">        return notes;</span>
+    }
+
+    public LocalDate getRegistrationDate() {
+<span class="fc" id="L139">        return registrationDate;</span>
+    }
+
+    /** Read-only view: add vehicles with new Vehicle(customer, ...). */
+    public List&lt;Vehicle&gt; getVehicles() {
+<span class="fc" id="L144">        return Collections.unmodifiableList(vehicles);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

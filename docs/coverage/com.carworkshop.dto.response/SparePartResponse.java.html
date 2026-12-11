@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SparePartResponse.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.dto.response</a> &gt; <span class="el_source">SparePartResponse.java</span></div><h1>SparePartResponse.java</h1><pre class="source lang-java linenums">package com.carworkshop.dto.response;
+
+import com.carworkshop.model.SparePart;
+
+import java.math.BigDecimal;
+
+<span class="fc" id="L7">public record SparePartResponse(</span>
+        String code,
+        String partNumber,
+        String name,
+        BigDecimal unitPrice,
+        int stockQuantity,
+        int reservedQuantity,
+        int availableQuantity,
+        int reorderLevel,
+        boolean lowStock,
+        boolean active
+) {
+
+    public static SparePartResponse from(SparePart part) {
+<span class="fc" id="L21">        return new SparePartResponse(</span>
+<span class="fc" id="L22">                part.getCode(),</span>
+<span class="fc" id="L23">                part.getPartNumber(),</span>
+<span class="fc" id="L24">                part.getName(),</span>
+<span class="fc" id="L25">                part.getUnitPrice(),</span>
+<span class="fc" id="L26">                part.getStockQuantity(),</span>
+<span class="fc" id="L27">                part.getReservedQuantity(),</span>
+<span class="fc" id="L28">                part.getAvailableQuantity(),</span>
+<span class="fc" id="L29">                part.getReorderLevel(),</span>
+<span class="fc" id="L30">                part.isLowStock(),</span>
+<span class="fc" id="L31">                part.isActive());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

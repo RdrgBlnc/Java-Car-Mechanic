@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MechanicRequest.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.dto.request</a> &gt; <span class="el_source">MechanicRequest.java</span></div><h1>MechanicRequest.java</h1><pre class="source lang-java linenums">package com.carworkshop.dto.request;
+
+import com.carworkshop.model.enums.Specialty;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.math.BigDecimal;
+
+<span class="fc" id="L12">public record MechanicRequest(</span>
+        @NotBlank(message = &quot;First name is required&quot;)
+        @Size(max = 60, message = &quot;First name can have at most 60 characters&quot;)
+        String firstName,
+
+        @NotBlank(message = &quot;Last name is required&quot;)
+        @Size(max = 60, message = &quot;Last name can have at most 60 characters&quot;)
+        String lastName,
+
+        @NotNull(message = &quot;Specialty is required (ENGINE, BODYWORK or ELECTRICAL)&quot;)
+        Specialty specialty,
+
+        @NotNull(message = &quot;Hourly rate is required&quot;)
+        @DecimalMin(value = &quot;0.01&quot;, message = &quot;Hourly rate must be greater than zero&quot;)
+        @Digits(integer = 6, fraction = 2, message = &quot;Hourly rate can have at most 2 decimals&quot;)
+        BigDecimal hourlyRate
+) {
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

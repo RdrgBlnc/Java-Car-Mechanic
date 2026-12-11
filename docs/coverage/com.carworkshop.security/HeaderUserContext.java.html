@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HeaderUserContext.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.security</a> &gt; <span class="el_source">HeaderUserContext.java</span></div><h1>HeaderUserContext.java</h1><pre class="source lang-java linenums">package com.carworkshop.security;
+
+import com.carworkshop.controller.ApiHeaders;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+
+import java.util.Locale;
+
+/**
+ * Says who is making the current request.
+ * &lt;ul&gt;
+ *   &lt;li&gt;REST API: the caller sends the {@code X-User-Id} header.&lt;/li&gt;
+ *   &lt;li&gt;Web pages: the user signs in on {@code /login}; the username is kept in the HTTP session
+ *       ({@link #SESSION_USER}). The header wins when both are present.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * No header and no signed-in user, or code running outside an HTTP request (DataLoader, scheduled
+ * reminders), resolve to {@link UserContext#SYSTEM_USER}, exactly like before step B2.
+ *
+ * This only identifies the user; it does not check that the user exists or what they may do.
+ * That is the job of {@link AccessPolicy}.
+ */
+@Component
+<span class="fc" id="L27">public class HeaderUserContext implements UserContext {</span>
+
+    /** Session attribute that holds the username of the user signed in on the web pages. */
+    public static final String SESSION_USER = &quot;workshopUser&quot;;
+
+    @Override
+    public String currentUsername() {
+<span class="fc" id="L34">        RequestAttributes attributes = RequestContextHolder.getRequestAttributes();</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        if (!(attributes instanceof ServletRequestAttributes servletAttributes)) {</span>
+<span class="fc" id="L36">            return SYSTEM_USER;</span>
+        }
+<span class="fc" id="L38">        HttpServletRequest request = servletAttributes.getRequest();</span>
+<span class="fc" id="L39">        String header = request.getHeader(ApiHeaders.CURRENT_USER);</span>
+<span class="fc bfc" id="L40" title="All 4 branches covered.">        if (header != null &amp;&amp; !header.isBlank()) {</span>
+<span class="fc" id="L41">            return normalize(header);</span>
+        }
+<span class="fc" id="L43">        HttpSession session = request.getSession(false);</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        Object signedIn = session != null ? session.getAttribute(SESSION_USER) : null;</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        return normalize(signedIn instanceof String username ? username : null);</span>
+    }
+
+    static String normalize(String headerValue) {
+<span class="pc bpc" id="L49" title="1 of 4 branches missed.">        if (headerValue == null || headerValue.isBlank()) {</span>
+<span class="fc" id="L50">            return SYSTEM_USER;</span>
+        }
+<span class="fc" id="L52">        return headerValue.trim().toLowerCase(Locale.ROOT);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

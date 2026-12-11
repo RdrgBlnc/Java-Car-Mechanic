@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>InvoiceResponse.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.dto.response</a> &gt; <span class="el_source">InvoiceResponse.java</span></div><h1>InvoiceResponse.java</h1><pre class="source lang-java linenums">package com.carworkshop.dto.response;
+
+import com.carworkshop.model.Invoice;
+import com.carworkshop.model.enums.PaymentStatus;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+<span class="fc" id="L10">public record InvoiceResponse(</span>
+        String code,
+        String orderCode,
+        String customerCode,
+        String customerName,
+        String quoteCode,
+        BigDecimal quotedAmount,
+        BigDecimal labourAmount,
+        BigDecimal partsAmount,
+        BigDecimal totalAmount,
+        BigDecimal differenceFromQuote,
+        boolean overQuoteAccepted,
+        BigDecimal paidAmount,
+        BigDecimal outstandingAmount,
+        PaymentStatus status,
+        LocalDateTime issuedAt,
+        String issuedBy,
+        List&lt;PaymentResponse&gt; payments
+) {
+
+    public static InvoiceResponse from(Invoice invoice) {
+<span class="fc" id="L31">        return new InvoiceResponse(</span>
+<span class="fc" id="L32">                invoice.getCode(),</span>
+<span class="fc" id="L33">                invoice.getRepairOrder().getCode(),</span>
+<span class="fc" id="L34">                invoice.getRepairOrder().getCustomer().getCode(),</span>
+<span class="fc" id="L35">                invoice.getRepairOrder().getCustomer().getFullName(),</span>
+<span class="fc" id="L36">                invoice.getQuote().getCode(),</span>
+<span class="fc" id="L37">                invoice.getQuotedAmount(),</span>
+<span class="fc" id="L38">                invoice.getLabourAmount(),</span>
+<span class="fc" id="L39">                invoice.getPartsAmount(),</span>
+<span class="fc" id="L40">                invoice.getTotalAmount(),</span>
+<span class="fc" id="L41">                invoice.getDifferenceFromQuote(),</span>
+<span class="fc" id="L42">                invoice.isOverQuoteAccepted(),</span>
+<span class="fc" id="L43">                invoice.getPaidAmount(),</span>
+<span class="fc" id="L44">                invoice.getOutstandingAmount(),</span>
+<span class="fc" id="L45">                invoice.getStatus(),</span>
+<span class="fc" id="L46">                invoice.getIssuedAt(),</span>
+<span class="fc" id="L47">                invoice.getIssuedBy(),</span>
+<span class="fc" id="L48">                invoice.getPayments().stream().map(PaymentResponse::from).toList());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

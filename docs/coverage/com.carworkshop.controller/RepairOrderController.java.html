@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RepairOrderController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.controller</a> &gt; <span class="el_source">RepairOrderController.java</span></div><h1>RepairOrderController.java</h1><pre class="source lang-java linenums">package com.carworkshop.controller;
+
+import com.carworkshop.dto.request.AssignMechanicRequest;
+import com.carworkshop.dto.request.RepairJobRequest;
+import com.carworkshop.dto.request.RepairJobUpdateRequest;
+import com.carworkshop.dto.request.RepairOrderRequest;
+import com.carworkshop.dto.request.RepairOrderStatusRequest;
+import com.carworkshop.dto.request.WorkLogRequest;
+import com.carworkshop.dto.response.RepairJobResponse;
+import com.carworkshop.dto.response.RepairOrderResponse;
+import com.carworkshop.dto.response.WorkLogResponse;
+import com.carworkshop.model.enums.RepairOrderStatus;
+import com.carworkshop.service.RecordLockService;
+import com.carworkshop.service.RepairOrderService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/**
+ * F2 repair orders. Thin controller: the service checks who the user is (X-User-Id via UserContext)
+ * and what they may do (AccessPolicy).
+ */
+@RestController
+@RequestMapping(&quot;/api/repair-orders&quot;)
+public class RepairOrderController {
+
+    private final RepairOrderService repairOrderService;
+
+<span class="fc" id="L41">    public RepairOrderController(RepairOrderService repairOrderService) {</span>
+<span class="fc" id="L42">        this.repairOrderService = repairOrderService;</span>
+<span class="fc" id="L43">    }</span>
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public RepairOrderResponse open(@Valid @RequestBody RepairOrderRequest request) {
+<span class="fc" id="L48">        return RepairOrderResponse.from(repairOrderService.openOrder(request));</span>
+    }
+
+    /**
+     * GET /api/repair-orders?vehicle=VEH-0001 | ?customer=CUS-0001 | ?mechanic=MEC-001 | ?status=IN_PROGRESS
+     * No filter = all active orders (OPEN, QUOTED, APPROVED, IN_PROGRESS).
+     */
+    @GetMapping
+    public List&lt;RepairOrderResponse&gt; list(@RequestParam(required = false) String vehicle,
+                                          @RequestParam(required = false) String customer,
+                                          @RequestParam(required = false) String mechanic,
+                                          @RequestParam(required = false) RepairOrderStatus status) {
+<span class="nc" id="L60">        return repairOrderService.findOrders(vehicle, customer, mechanic, status).stream()</span>
+<span class="nc" id="L61">                .map(RepairOrderResponse::from).toList();</span>
+    }
+
+    @GetMapping(&quot;/{code}&quot;)
+    public RepairOrderResponse get(@PathVariable String code) {
+<span class="fc" id="L66">        return RepairOrderResponse.from(repairOrderService.getOrder(code));</span>
+    }
+
+    @PatchMapping(&quot;/{code}/status&quot;)
+    public RepairOrderResponse changeStatus(@PathVariable String code,
+                                            @Valid @RequestBody RepairOrderStatusRequest request) {
+<span class="fc" id="L72">        return RepairOrderResponse.from(repairOrderService.changeStatus(code, request.status()));</span>
+    }
+
+    // ---------- Jobs ----------
+
+    @PostMapping(&quot;/{code}/jobs&quot;)
+    @ResponseStatus(HttpStatus.CREATED)
+    public RepairJobResponse addJob(@PathVariable String code, @Valid @RequestBody RepairJobRequest request) {
+<span class="fc" id="L80">        return RepairJobResponse.from(repairOrderService.addJob(code, request));</span>
+    }
+
+    @PutMapping(&quot;/{code}/jobs/{jobId}&quot;)
+    public RepairJobResponse updateJob(@PathVariable String code, @PathVariable Long jobId,
+                                       @Valid @RequestBody RepairJobUpdateRequest request) {
+<span class="nc" id="L86">        return RepairJobResponse.from(repairOrderService.updateJob(code, jobId, request));</span>
+    }
+
+    /** Removes a job added by mistake (only if no hours were logged on it). */
+    @DeleteMapping(&quot;/{code}/jobs/{jobId}&quot;)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeJob(@PathVariable String code, @PathVariable Long jobId) {
+<span class="nc" id="L93">        repairOrderService.removeJob(code, jobId);</span>
+<span class="nc" id="L94">    }</span>
+
+    @PostMapping(&quot;/{code}/jobs/{jobId}/mechanics&quot;)
+    public RepairJobResponse assignMechanic(@PathVariable String code, @PathVariable Long jobId,
+                                            @Valid @RequestBody AssignMechanicRequest request) {
+<span class="fc" id="L99">        return RepairJobResponse.from(repairOrderService.assignMechanic(code, jobId, request.mechanicCode()));</span>
+    }
+
+    @DeleteMapping(&quot;/{code}/jobs/{jobId}/mechanics/{mechanicCode}&quot;)
+    public RepairJobResponse unassignMechanic(@PathVariable String code, @PathVariable Long jobId,
+                                              @PathVariable String mechanicCode) {
+<span class="nc" id="L105">        return RepairJobResponse.from(repairOrderService.unassignMechanic(code, jobId, mechanicCode));</span>
+    }
+
+    @PostMapping(&quot;/{code}/jobs/{jobId}/complete&quot;)
+    public RepairJobResponse completeJob(@PathVariable String code, @PathVariable Long jobId) {
+<span class="fc" id="L110">        return RepairJobResponse.from(repairOrderService.completeJob(code, jobId));</span>
+    }
+
+    @PostMapping(&quot;/{code}/jobs/{jobId}/reopen&quot;)
+    public RepairJobResponse reopenJob(@PathVariable String code, @PathVariable Long jobId) {
+<span class="nc" id="L115">        return RepairJobResponse.from(repairOrderService.reopenJob(code, jobId));</span>
+    }
+
+    // ---------- Hours ----------
+
+    @PostMapping(&quot;/{code}/jobs/{jobId}/work-logs&quot;)
+    @ResponseStatus(HttpStatus.CREATED)
+    public WorkLogResponse logHours(@PathVariable String code, @PathVariable Long jobId,
+                                    @Valid @RequestBody WorkLogRequest request) {
+<span class="fc" id="L124">        return WorkLogResponse.from(repairOrderService.logHours(code, jobId, request));</span>
+    }
+
+    @GetMapping(&quot;/{code}/work-logs&quot;)
+    public List&lt;WorkLogResponse&gt; workLogs(@PathVariable String code) {
+<span class="fc" id="L129">        return repairOrderService.getWorkLogs(code).stream().map(WorkLogResponse::from).toList();</span>
+    }
+
+    // ---------- Locks (F8) ----------
+
+    @GetMapping(&quot;/{code}/lock&quot;)
+    public RecordLockService.LockStatus orderLock(@PathVariable String code) {
+<span class="fc" id="L136">        return repairOrderService.getOrderLock(code);</span>
+    }
+
+    /** Start editing: takes (or renews) the 15-minute lock. 409 if someone else is editing. */
+    @PostMapping(&quot;/{code}/lock&quot;)
+    public RecordLockService.LockStatus lockOrder(@PathVariable String code) {
+<span class="nc" id="L142">        return repairOrderService.lockOrder(code);</span>
+    }
+
+    /** Done editing: releases the lock (the holder, or an ADMIN to force it). */
+    @DeleteMapping(&quot;/{code}/lock&quot;)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unlockOrder(@PathVariable String code) {
+<span class="fc" id="L149">        repairOrderService.unlockOrder(code);</span>
+<span class="fc" id="L150">    }</span>
+
+    @GetMapping(&quot;/{code}/jobs/{jobId}/lock&quot;)
+    public RecordLockService.LockStatus jobLock(@PathVariable String code, @PathVariable Long jobId) {
+<span class="nc" id="L154">        return repairOrderService.getJobLock(code, jobId);</span>
+    }
+
+    @PostMapping(&quot;/{code}/jobs/{jobId}/lock&quot;)
+    public RecordLockService.LockStatus lockJob(@PathVariable String code, @PathVariable Long jobId) {
+<span class="nc" id="L159">        return repairOrderService.lockJob(code, jobId);</span>
+    }
+
+    @DeleteMapping(&quot;/{code}/jobs/{jobId}/lock&quot;)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unlockJob(@PathVariable String code, @PathVariable Long jobId) {
+<span class="nc" id="L165">        repairOrderService.unlockJob(code, jobId);</span>
+<span class="nc" id="L166">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

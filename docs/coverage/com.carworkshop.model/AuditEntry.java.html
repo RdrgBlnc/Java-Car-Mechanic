@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuditEntry.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.model</a> &gt; <span class="el_source">AuditEntry.java</span></div><h1>AuditEntry.java</h1><pre class="source lang-java linenums">package com.carworkshop.model;
+
+import com.carworkshop.model.enums.AuditAction;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.time.LocalDateTime;
+
+import static com.carworkshop.model.DomainValidation.optionalText;
+import static com.carworkshop.model.DomainValidation.requireNonNull;
+import static com.carworkshop.model.DomainValidation.requireText;
+
+/**
+ * One line of the audit log: who changed what, when, from which value to which value.
+ * Immutable: an audit entry is never edited after it is written.
+ */
+@Entity
+@Table(name = &quot;audit_log&quot;)
+public class AuditEntry {
+
+    private static final int MAX_VALUE_LENGTH = 255;
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    /** e.g. &quot;Customer&quot;, &quot;RepairOrder&quot;, &quot;Quote&quot;. */
+    @Column(nullable = false, length = 40)
+    private String entityType;
+
+    /** The business code of the changed record, e.g. &quot;CUS-0001&quot;. */
+    @Column(nullable = false, length = 40)
+    private String entityId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private AuditAction action;
+
+    @Column(length = 60)
+    private String fieldName;
+
+    @Column(length = MAX_VALUE_LENGTH)
+    private String oldValue;
+
+    @Column(length = MAX_VALUE_LENGTH)
+    private String newValue;
+
+    @Column(nullable = false, length = 60)
+    private String performedBy;
+
+    @Column(nullable = false)
+    private LocalDateTime performedAt;
+
+    /** Required by JPA only. */
+<span class="fc" id="L61">    protected AuditEntry() {</span>
+<span class="fc" id="L62">    }</span>
+
+    public AuditEntry(String entityType, String entityId, AuditAction action, String fieldName,
+<span class="fc" id="L65">                      String oldValue, String newValue, String performedBy, LocalDateTime performedAt) {</span>
+<span class="fc" id="L66">        this.entityType = requireText(entityType, &quot;Entity type&quot;);</span>
+<span class="fc" id="L67">        this.entityId = requireText(entityId, &quot;Entity id&quot;);</span>
+<span class="fc" id="L68">        this.action = requireNonNull(action, &quot;Audit action&quot;);</span>
+<span class="fc" id="L69">        this.fieldName = optionalText(fieldName);</span>
+<span class="fc" id="L70">        this.oldValue = truncate(oldValue);</span>
+<span class="fc" id="L71">        this.newValue = truncate(newValue);</span>
+<span class="fc" id="L72">        this.performedBy = requireText(performedBy, &quot;Performed by&quot;);</span>
+<span class="fc" id="L73">        this.performedAt = requireNonNull(performedAt, &quot;Performed at&quot;);</span>
+<span class="fc" id="L74">    }</span>
+
+    private static String truncate(String value) {
+<span class="pc bpc" id="L77" title="1 of 4 branches missed.">        if (value == null || value.length() &lt;= MAX_VALUE_LENGTH) {</span>
+<span class="fc" id="L78">            return value;</span>
+        }
+<span class="nc" id="L80">        return value.substring(0, MAX_VALUE_LENGTH - 3) + &quot;...&quot;;</span>
+    }
+
+    public Long getId() {
+<span class="fc" id="L84">        return id;</span>
+    }
+
+    public String getEntityType() {
+<span class="fc" id="L88">        return entityType;</span>
+    }
+
+    public String getEntityId() {
+<span class="fc" id="L92">        return entityId;</span>
+    }
+
+    public AuditAction getAction() {
+<span class="fc" id="L96">        return action;</span>
+    }
+
+    public String getFieldName() {
+<span class="fc" id="L100">        return fieldName;</span>
+    }
+
+    public String getOldValue() {
+<span class="fc" id="L104">        return oldValue;</span>
+    }
+
+    public String getNewValue() {
+<span class="fc" id="L108">        return newValue;</span>
+    }
+
+    public String getPerformedBy() {
+<span class="fc" id="L112">        return performedBy;</span>
+    }
+
+    public LocalDateTime getPerformedAt() {
+<span class="fc" id="L116">        return performedAt;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RepairOrder.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.model</a> &gt; <span class="el_source">RepairOrder.java</span></div><h1>RepairOrder.java</h1><pre class="source lang-java linenums">package com.carworkshop.model;
+
+import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.exception.InvalidStatusTransitionException;
+import com.carworkshop.model.enums.RepairOrderStatus;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static com.carworkshop.model.DomainValidation.requireNonNull;
+import static com.carworkshop.model.DomainValidation.requireText;
+
+/**
+ * A repair order (RO-1001): the work done on one vehicle during one visit.
+ * It holds several jobs (engine, bodywork, electrical), each with its own mechanics and hours.
+ * The life cycle is defined in {@link RepairOrderStatus}.
+ */
+@Entity
+@Table(name = &quot;repair_orders&quot;)
+public class RepairOrder {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    /** Business ID shown to users, e.g. RO-1001. */
+    @Column(unique = true, length = 20)
+    private String code;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;vehicle_id&quot;, nullable = false)
+    private Vehicle vehicle;
+
+    /** Optional: the appointment the car came in with. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;appointment_id&quot;)
+    private Appointment appointment;
+
+    /** What the customer reported, e.g. &quot;Noise when braking&quot;. */
+    @Column(nullable = false, length = 500)
+    private String problemDescription;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private RepairOrderStatus status;
+
+    @Column(nullable = false)
+    private LocalDateTime openedAt;
+
+    @Column(nullable = false, length = 40)
+    private String openedBy;
+
+    /** Set when the order becomes COMPLETED (used for the &quot;car ready&quot; notice and mechanic pay). */
+    private LocalDateTime completedAt;
+
+<span class="fc" id="L75">    @OneToMany(mappedBy = &quot;repairOrder&quot;, cascade = CascadeType.ALL, orphanRemoval = true)</span>
+    @OrderBy(&quot;id ASC&quot;)
+    private List&lt;RepairJob&gt; jobs = new ArrayList&lt;&gt;();
+
+    /** Required by JPA only. */
+<span class="fc" id="L80">    protected RepairOrder() {</span>
+<span class="fc" id="L81">    }</span>
+
+<span class="fc" id="L83">    public RepairOrder(Vehicle vehicle, String problemDescription, LocalDateTime openedAt, String openedBy) {</span>
+<span class="fc" id="L84">        this.vehicle = requireNonNull(vehicle, &quot;Vehicle&quot;);</span>
+<span class="fc" id="L85">        this.problemDescription = requireText(problemDescription, &quot;Problem description&quot;);</span>
+<span class="fc" id="L86">        this.openedAt = requireNonNull(openedAt, &quot;Opening time&quot;);</span>
+<span class="fc" id="L87">        this.openedBy = requireText(openedBy, &quot;Opened by&quot;);</span>
+<span class="fc" id="L88">        this.status = RepairOrderStatus.OPEN;</span>
+<span class="fc" id="L89">    }</span>
+
+    public void assignCode(String code) {
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">        if (this.code != null) {</span>
+<span class="nc" id="L93">            throw new IllegalStateException(&quot;Repair order already has code &quot; + this.code);</span>
+        }
+<span class="fc" id="L95">        this.code = requireText(code, &quot;Repair order code&quot;);</span>
+<span class="fc" id="L96">    }</span>
+
+    /** Links the order to the appointment the car came in with. It must be for the same vehicle. */
+    public void linkAppointment(Appointment linkedAppointment) {
+<span class="fc" id="L100">        requireNonNull(linkedAppointment, &quot;Appointment&quot;);</span>
+<span class="fc" id="L101">        Vehicle appointmentVehicle = linkedAppointment.getVehicle();</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        boolean sameVehicle = appointmentVehicle == vehicle</span>
+<span class="pc bpc" id="L103" title="2 of 4 branches missed.">                || (vehicle.getId() != null &amp;&amp; vehicle.getId().equals(appointmentVehicle.getId()));</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        if (!sameVehicle) {</span>
+<span class="fc" id="L105">            throw new InvalidRequestException(&quot;Appointment &quot;</span>
+<span class="fc" id="L106">                    + linkedAppointment.getCode() + &quot; is for a different vehicle&quot;);</span>
+        }
+<span class="fc" id="L108">        this.appointment = linkedAppointment;</span>
+<span class="fc" id="L109">    }</span>
+
+    /** Jobs can be added until the work is finished. */
+    public boolean acceptsNewJobs() {
+<span class="pc bpc" id="L113" title="2 of 8 branches missed.">        return status == RepairOrderStatus.OPEN</span>
+                || status == RepairOrderStatus.QUOTED
+                || status == RepairOrderStatus.APPROVED
+                || status == RepairOrderStatus.IN_PROGRESS;
+    }
+
+    public void addJob(RepairJob job) {
+<span class="fc" id="L120">        requireNonNull(job, &quot;Job&quot;);</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        if (!acceptsNewJobs()) {</span>
+<span class="fc" id="L122">            throw new InvalidStatusTransitionException(&quot;Repair order &quot; + code + &quot; is &quot; + status</span>
+                    + &quot;: no more jobs can be added&quot;);
+        }
+<span class="fc" id="L125">        job.attachTo(this);</span>
+<span class="fc" id="L126">        jobs.add(job);</span>
+<span class="fc" id="L127">    }</span>
+
+    /**
+     * Moves the order through its life cycle.
+     * An order can only be COMPLETED when it has at least one job and every job is finished.
+     */
+    public void changeStatus(RepairOrderStatus target, LocalDateTime now) {
+<span class="fc" id="L134">        requireNonNull(target, &quot;Status&quot;);</span>
+<span class="pc bpc" id="L135" title="1 of 2 branches missed.">        if (!status.canTransitionTo(target)) {</span>
+<span class="nc" id="L136">            throw new InvalidStatusTransitionException(&quot;repair order&quot;, code, status, target);</span>
+        }
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        if (target == RepairOrderStatus.COMPLETED) {</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">            if (jobs.isEmpty()) {</span>
+<span class="fc" id="L140">                throw new InvalidStatusTransitionException(&quot;Repair order &quot; + code</span>
+                        + &quot; has no jobs and cannot be completed&quot;);
+            }
+<span class="fc bfc" id="L143" title="All 2 branches covered.">            if (!allJobsCompleted()) {</span>
+<span class="fc" id="L144">                throw new InvalidStatusTransitionException(&quot;Repair order &quot; + code</span>
+                        + &quot; still has unfinished jobs&quot;);
+            }
+<span class="fc" id="L147">            this.completedAt = requireNonNull(now, &quot;Completion time&quot;);</span>
+        }
+<span class="fc" id="L149">        this.status = target;</span>
+<span class="fc" id="L150">    }</span>
+
+    public void changeProblemDescription(String newDescription) {
+<span class="nc" id="L153">        this.problemDescription = requireText(newDescription, &quot;Problem description&quot;);</span>
+<span class="nc" id="L154">    }</span>
+
+    /**
+     * Removes a job that was added by mistake. Only while jobs can still be added, and only when
+     * nothing has been recorded on it yet: otherwise costs and mechanic pay would lose their history.
+     * Without this, a forgotten empty job would block the order forever (it cannot be completed
+     * without hours, and an IN_PROGRESS order cannot be cancelled).
+     */
+    public void removeJob(RepairJob job) {
+<span class="fc" id="L163">        requireNonNull(job, &quot;Job&quot;);</span>
+<span class="pc bpc" id="L164" title="1 of 2 branches missed.">        if (!acceptsNewJobs()) {</span>
+<span class="nc" id="L165">            throw new InvalidStatusTransitionException(&quot;Repair order &quot; + code + &quot; is &quot; + status</span>
+                    + &quot;: jobs can no longer be removed&quot;);
+        }
+<span class="pc bpc" id="L168" title="1 of 2 branches missed.">        if (!jobs.contains(job)) {</span>
+<span class="nc" id="L169">            throw new InvalidRequestException(&quot;Job #&quot; + job.getId() + &quot; does not belong to repair order &quot; + code);</span>
+        }
+<span class="fc bfc" id="L171" title="All 2 branches covered.">        if (job.hasRecordedWork()) {</span>
+<span class="fc" id="L172">            throw new InvalidRequestException(&quot;Job #&quot; + job.getId()</span>
+                    + &quot; already has work recorded on it and cannot be removed&quot;);
+        }
+<span class="fc" id="L175">        jobs.remove(job);</span>
+<span class="fc" id="L176">    }</span>
+
+    public boolean allJobsCompleted() {
+<span class="fc" id="L179">        return jobs.stream().allMatch(RepairJob::isCompleted);</span>
+    }
+
+    /** Total hours logged on all jobs. */
+    public BigDecimal getTotalHours() {
+<span class="fc" id="L184">        return jobs.stream()</span>
+<span class="fc" id="L185">                .map(RepairJob::getTotalHours)</span>
+<span class="fc" id="L186">                .reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);</span>
+    }
+
+    /** Hours logged per mechanic code, across all jobs. Used to split pay on shared orders (F7). */
+    public Map&lt;String, BigDecimal&gt; getHoursByMechanic() {
+<span class="fc" id="L191">        Map&lt;String, BigDecimal&gt; result = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">        for (RepairJob job : jobs) {</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">            for (WorkLog log : job.getWorkLogs()) {</span>
+<span class="fc" id="L194">                result.merge(log.getMechanic().getCode(), log.getHours(), BigDecimal::add);</span>
+<span class="fc" id="L195">            }</span>
+<span class="fc" id="L196">        }</span>
+<span class="fc" id="L197">        return result;</span>
+    }
+
+    /** All mechanics assigned to at least one job of this order (no duplicates). */
+    public List&lt;Mechanic&gt; getAssignedMechanics() {
+<span class="fc" id="L202">        List&lt;Mechanic&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L203" title="All 2 branches covered.">        for (RepairJob job : jobs) {</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">            for (Mechanic mechanic : job.getMechanics()) {</span>
+<span class="pc bpc" id="L205" title="1 of 2 branches missed.">                if (result.stream().noneMatch(m -&gt; RepairJob.sameMechanic(m, mechanic))) {</span>
+<span class="fc" id="L206">                    result.add(mechanic);</span>
+                }
+<span class="fc" id="L208">            }</span>
+<span class="fc" id="L209">        }</span>
+<span class="fc" id="L210">        return result;</span>
+    }
+
+    public Customer getCustomer() {
+<span class="fc" id="L214">        return vehicle.getCustomer();</span>
+    }
+
+    public Long getId() {
+<span class="fc" id="L218">        return id;</span>
+    }
+
+    public String getCode() {
+<span class="fc" id="L222">        return code;</span>
+    }
+
+    public Vehicle getVehicle() {
+<span class="fc" id="L226">        return vehicle;</span>
+    }
+
+    public Appointment getAppointment() {
+<span class="fc" id="L230">        return appointment;</span>
+    }
+
+    public String getProblemDescription() {
+<span class="fc" id="L234">        return problemDescription;</span>
+    }
+
+    public RepairOrderStatus getStatus() {
+<span class="fc" id="L238">        return status;</span>
+    }
+
+    public LocalDateTime getOpenedAt() {
+<span class="fc" id="L242">        return openedAt;</span>
+    }
+
+    public String getOpenedBy() {
+<span class="fc" id="L246">        return openedBy;</span>
+    }
+
+    public LocalDateTime getCompletedAt() {
+<span class="fc" id="L250">        return completedAt;</span>
+    }
+
+    public List&lt;RepairJob&gt; getJobs() {
+<span class="fc" id="L254">        return Collections.unmodifiableList(jobs);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

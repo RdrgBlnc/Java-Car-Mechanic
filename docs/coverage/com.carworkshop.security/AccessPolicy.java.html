@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AccessPolicy.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.security</a> &gt; <span class="el_source">AccessPolicy.java</span></div><h1>AccessPolicy.java</h1><pre class="source lang-java linenums">package com.carworkshop.security;
+
+import com.carworkshop.controller.ApiHeaders;
+import com.carworkshop.exception.UnauthorizedActionException;
+import com.carworkshop.model.AppUser;
+import com.carworkshop.model.Mechanic;
+import com.carworkshop.model.RepairJob;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.repository.AppUserRepository;
+import com.carworkshop.repository.MechanicRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Answers &quot;may the current user do this?&quot;. Every check that fails throws
+ * {@link UnauthorizedActionException}, which the GlobalExceptionHandler turns into a 403.
+ *
+ * Rules:
+ * &lt;ul&gt;
+ *   &lt;li&gt;Protected actions need a known, active user ({@code X-User-Id} must match an AppUser).&lt;/li&gt;
+ *   &lt;li&gt;Each action lists the roles allowed to do it; ADMIN is not allowed automatically.&lt;/li&gt;
+ *   &lt;li&gt;A MECHANIC can only work on jobs of their own specialty (step B4), through the
+ *       Mechanic record linked to their user account.&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+@Service
+@Transactional(readOnly = true)
+public class AccessPolicy {
+
+<span class="fc" id="L37">    private static final Logger log = LoggerFactory.getLogger(AccessPolicy.class);</span>
+
+    private final UserContext userContext;
+    private final AppUserRepository appUserRepository;
+    private final MechanicRepository mechanicRepository;
+
+    public AccessPolicy(UserContext userContext, AppUserRepository appUserRepository,
+<span class="fc" id="L44">                        MechanicRepository mechanicRepository) {</span>
+<span class="fc" id="L45">        this.userContext = userContext;</span>
+<span class="fc" id="L46">        this.appUserRepository = appUserRepository;</span>
+<span class="fc" id="L47">        this.mechanicRepository = mechanicRepository;</span>
+<span class="fc" id="L48">    }</span>
+
+    public String currentUsername() {
+<span class="fc" id="L51">        return userContext.currentUsername();</span>
+    }
+
+    /** The current user's account. Fails when nobody is identified, the user is unknown or inactive. */
+    public AppUser requireCurrentUser() {
+<span class="fc" id="L56">        String username = userContext.currentUsername();</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (userContext.isSystem()) {</span>
+<span class="fc" id="L58">            throw deny(&quot;This action requires a user: sign in on the web pages or send the &quot;</span>
+                    + ApiHeaders.CURRENT_USER + &quot; header&quot;);
+        }
+<span class="fc" id="L61">        AppUser user = appUserRepository.findByUsername(username)</span>
+<span class="fc" id="L62">                .orElseThrow(() -&gt; deny(&quot;Unknown user '&quot; + username + &quot;'&quot;));</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        if (!user.isActive()) {</span>
+<span class="fc" id="L64">            throw deny(&quot;User '&quot; + username + &quot;' is deactivated&quot;);</span>
+        }
+<span class="fc" id="L66">        return user;</span>
+    }
+
+    /** The current user, checked to have one of the given roles. */
+    public AppUser requireAnyRole(UserRole... allowedRoles) {
+<span class="fc" id="L71">        AppUser user = requireCurrentUser();</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">        Set&lt;UserRole&gt; allowed = allowedRoles.length == 0</span>
+<span class="nc" id="L73">                ? EnumSet.noneOf(UserRole.class)</span>
+<span class="fc" id="L74">                : EnumSet.copyOf(Arrays.asList(allowedRoles));</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        if (!allowed.contains(user.getRole())) {</span>
+<span class="fc" id="L76">            throw deny(&quot;User '&quot; + user.getUsername() + &quot;' (&quot; + user.getRole()</span>
+                    + &quot;) is not allowed to do this. Allowed roles: &quot; + allowed);
+        }
+<span class="fc" id="L79">        return user;</span>
+    }
+
+    public boolean hasRole(UserRole role) {
+<span class="nc" id="L83">        return currentAppUser().map(user -&gt; user.hasRole(role)).orElse(false);</span>
+    }
+
+    /** The Mechanic linked to the current user. The user must have role MECHANIC and a linked mechanic. */
+    public Mechanic requireCurrentMechanic() {
+<span class="fc" id="L88">        AppUser user = requireAnyRole(UserRole.MECHANIC);</span>
+<span class="fc" id="L89">        Mechanic mechanic = mechanicRepository.findByUser_Username(user.getUsername())</span>
+<span class="fc" id="L90">                .orElseThrow(() -&gt; deny(&quot;User '&quot; + user.getUsername() + &quot;' is not linked to a mechanic&quot;));</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">        if (!mechanic.isActive()) {</span>
+<span class="nc" id="L92">            throw deny(&quot;Mechanic &quot; + mechanic.getCode() + &quot; is not active&quot;);</span>
+        }
+<span class="fc" id="L94">        return mechanic;</span>
+    }
+
+    /**
+     * Step B4: the current user must be a mechanic whose specialty matches the job.
+     * Returns that mechanic so the caller can, for example, log hours in their name.
+     */
+    public Mechanic requireCanWorkOn(RepairJob job) {
+<span class="fc" id="L102">        Mechanic mechanic = requireCurrentMechanic();</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (!canWorkOn(mechanic, job)) {</span>
+<span class="fc" id="L104">            throw deny(&quot;Mechanic &quot; + mechanic.getCode() + &quot; (&quot; + mechanic.getSpecialty()</span>
+<span class="fc" id="L105">                    + &quot;) cannot edit a &quot; + job.getRequiredSpecialty() + &quot; job&quot;);</span>
+        }
+<span class="fc" id="L107">        return mechanic;</span>
+    }
+
+    /**
+     * Who may change a job (details, complete, re-open, add it to an order):
+     * the roles in {@code alsoAllowed} (e.g. RECEPTIONIST, ADMIN), or a MECHANIC of the job's specialty.
+     * Every other user gets a 403.
+     */
+    public AppUser requireCanEditJob(RepairJob job, UserRole... alsoAllowed) {
+<span class="fc" id="L116">        AppUser user = requireCurrentUser();</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        if (Arrays.asList(alsoAllowed).contains(user.getRole())) {</span>
+<span class="fc" id="L118">            return user;</span>
+        }
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">        if (user.hasRole(UserRole.MECHANIC)) {</span>
+<span class="fc" id="L121">            requireCanWorkOn(job);</span>
+<span class="fc" id="L122">            return user;</span>
+        }
+<span class="nc" id="L124">        throw deny(&quot;User '&quot; + user.getUsername() + &quot;' (&quot; + user.getRole() + &quot;) cannot edit &quot;</span>
+<span class="nc" id="L125">                + job.getRequiredSpecialty() + &quot; jobs&quot;);</span>
+    }
+
+    /** Pure rule, also used by services that already have the mechanic. */
+    public static boolean canWorkOn(Mechanic mechanic, RepairJob job) {
+<span class="pc bpc" id="L130" title="2 of 6 branches missed.">        return mechanic != null &amp;&amp; job != null &amp;&amp; mechanic.hasSpecialty(job.getRequiredSpecialty());</span>
+    }
+
+    private Optional&lt;AppUser&gt; currentAppUser() {
+<span class="nc bnc" id="L134" title="All 2 branches missed.">        if (userContext.isSystem()) {</span>
+<span class="nc" id="L135">            return Optional.empty();</span>
+        }
+<span class="nc" id="L137">        return appUserRepository.findByUsername(userContext.currentUsername()).filter(AppUser::isActive);</span>
+    }
+
+    private UnauthorizedActionException deny(String message) {
+<span class="fc" id="L141">        log.warn(&quot;Access denied for '{}': {}&quot;, userContext.currentUsername(), message);</span>
+<span class="fc" id="L142">        return new UnauthorizedActionException(message);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

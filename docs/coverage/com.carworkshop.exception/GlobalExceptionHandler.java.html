@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GlobalExceptionHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.exception</a> &gt; <span class="el_source">GlobalExceptionHandler.java</span></div><h1>GlobalExceptionHandler.java</h1><pre class="source lang-java linenums">package com.carworkshop.exception;
+
+import com.carworkshop.dto.response.ErrorResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * The one place where exceptions become HTTP responses.
+ * Every response uses the same ErrorResponse body and never contains a stack trace.
+ */
+@RestControllerAdvice
+<span class="fc" id="L30">public class GlobalExceptionHandler {</span>
+
+<span class="fc" id="L32">    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);</span>
+
+    // ---------- Business exceptions (our hierarchy) ----------
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleNotFound(ResourceNotFoundException ex, HttpServletRequest request) {
+<span class="fc" id="L38">        return build(HttpStatus.NOT_FOUND, ex.getMessage(), request);</span>
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleConflict(ConflictException ex, HttpServletRequest request) {
+<span class="fc" id="L43">        return build(HttpStatus.CONFLICT, ex.getMessage(), request);</span>
+    }
+
+    /**
+     * Two users changed the same row at the same moment (JPA @Version, e.g. two users taking over
+     * the same expired lock). The second one gets a 409 and can simply try again.
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleConcurrentUpdate(OptimisticLockingFailureException ex,
+                                                                HttpServletRequest request) {
+<span class="nc" id="L53">        return build(HttpStatus.CONFLICT,</span>
+                &quot;This record was changed by another user at the same time. Please reload it and try again.&quot;,
+                request);
+    }
+
+    @ExceptionHandler(BusinessRuleException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleBusinessRule(BusinessRuleException ex, HttpServletRequest request) {
+<span class="fc" id="L60">        return build(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request);</span>
+    }
+
+    @ExceptionHandler(UnauthorizedActionException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleUnauthorized(UnauthorizedActionException ex, HttpServletRequest request) {
+<span class="fc" id="L65">        return build(HttpStatus.FORBIDDEN, ex.getMessage(), request);</span>
+    }
+
+    @ExceptionHandler(InvalidRequestException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleInvalidRequest(InvalidRequestException ex, HttpServletRequest request) {
+<span class="fc" id="L70">        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request);</span>
+    }
+
+    /** Safety net for a new WorkshopException subclass that is not in a group above yet. */
+    @ExceptionHandler(WorkshopException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleOtherWorkshopException(WorkshopException ex, HttpServletRequest request) {
+<span class="nc" id="L76">        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request);</span>
+    }
+
+    // ---------- Bad input caught by Spring ----------
+
+    /** @Valid failed: tell the user exactly which fields are wrong. */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleValidation(MethodArgumentNotValidException ex, HttpServletRequest request) {
+<span class="fc" id="L84">        Map&lt;String, String&gt; fieldErrors = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        for (FieldError error : ex.getBindingResult().getFieldErrors()) {</span>
+<span class="fc" id="L86">            fieldErrors.putIfAbsent(error.getField(),</span>
+<span class="fc" id="L87">                    Objects.requireNonNullElse(error.getDefaultMessage(), &quot;invalid value&quot;));</span>
+<span class="fc" id="L88">        }</span>
+<span class="fc" id="L89">        ErrorResponse body = ErrorResponse.of(HttpStatus.BAD_REQUEST,</span>
+<span class="fc" id="L90">                &quot;Validation failed for &quot; + fieldErrors.size() + &quot; field(s)&quot;, request.getRequestURI(), fieldErrors);</span>
+<span class="fc" id="L91">        return ResponseEntity.badRequest().body(body);</span>
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleUnreadableBody(HttpMessageNotReadableException ex, HttpServletRequest request) {
+<span class="fc" id="L96">        return build(HttpStatus.BAD_REQUEST,</span>
+                &quot;The request body is missing or is not valid JSON (check dates, numbers and enum values)&quot;, request);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+<span class="nc" id="L102">        return build(HttpStatus.BAD_REQUEST,</span>
+<span class="nc" id="L103">                &quot;Parameter '&quot; + ex.getName() + &quot;' has an invalid value: &quot; + ex.getValue(), request);</span>
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleMissingParameter(MissingServletRequestParameterException ex, HttpServletRequest request) {
+<span class="nc" id="L108">        return build(HttpStatus.BAD_REQUEST, &quot;Missing required parameter '&quot; + ex.getParameterName() + &quot;'&quot;, request);</span>
+    }
+
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleMissingHeader(MissingRequestHeaderException ex, HttpServletRequest request) {
+<span class="nc" id="L113">        return build(HttpStatus.BAD_REQUEST, &quot;Missing required header '&quot; + ex.getHeaderName() + &quot;'&quot;, request);</span>
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleMethodNotSupported(HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
+<span class="nc" id="L118">        return build(HttpStatus.METHOD_NOT_ALLOWED, &quot;Method &quot; + ex.getMethod() + &quot; is not supported here&quot;, request);</span>
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleNoResource(NoResourceFoundException ex, HttpServletRequest request) {
+<span class="nc" id="L123">        return build(HttpStatus.NOT_FOUND, &quot;No endpoint at &quot; + request.getRequestURI(), request);</span>
+    }
+
+    // ---------- Anything else: a bug. Log it, hide the details. ----------
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity&lt;ErrorResponse&gt; handleUnexpected(Exception ex, HttpServletRequest request) {
+<span class="fc" id="L130">        log.error(&quot;Unexpected error on {} {}&quot;, request.getMethod(), request.getRequestURI(), ex);</span>
+<span class="fc" id="L131">        return build(HttpStatus.INTERNAL_SERVER_ERROR,</span>
+                &quot;An unexpected error occurred. Please try again or contact the administrator.&quot;, request);
+    }
+
+    private ResponseEntity&lt;ErrorResponse&gt; build(HttpStatus status, String message, HttpServletRequest request) {
+<span class="fc bfc" id="L136" title="All 2 branches covered.">        if (status.is4xxClientError()) {</span>
+<span class="fc" id="L137">            log.warn(&quot;{} {} -&gt; {}: {}&quot;, request.getMethod(), request.getRequestURI(), status.value(), message);</span>
+        }
+<span class="fc" id="L139">        return ResponseEntity.status(status).body(ErrorResponse.of(status, message, request.getRequestURI()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

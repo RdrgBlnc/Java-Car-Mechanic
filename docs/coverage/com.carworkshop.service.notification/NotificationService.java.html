@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service.notification</a> &gt; <span class="el_source">NotificationService.java</span></div><h1>NotificationService.java</h1><pre class="source lang-java linenums">package com.carworkshop.service.notification;
+
+import com.carworkshop.model.Appointment;
+import com.carworkshop.model.Customer;
+import com.carworkshop.model.NotificationLog;
+import com.carworkshop.model.RepairOrder;
+import com.carworkshop.model.Vehicle;
+import com.carworkshop.model.enums.NotificationType;
+import com.carworkshop.repository.NotificationLogRepository;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.security.AccessPolicy;
+import com.carworkshop.service.AppointmentService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+/**
+ * F4 reminders and notices.
+ * &lt;ul&gt;
+ *   &lt;li&gt;Appointment reminder: every 15 minutes, every PENDING/CONFIRMED appointment starting in the
+ *       next 24 hours gets one reminder. Rescheduling gives the appointment a new reminder.&lt;/li&gt;
+ *   &lt;li&gt;&quot;Car ready&quot;: sent when a repair order becomes COMPLETED.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * Delivery and duplicate protection are done by {@link NotificationDispatcher}. Failures are logged
+ * and never stop the caller.
+ */
+@Service
+@Transactional(readOnly = true)
+public class NotificationService {
+
+<span class="fc" id="L40">    private static final Logger log = LoggerFactory.getLogger(NotificationService.class);</span>
+<span class="fc" id="L41">    static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern(&quot;dd/MM/yyyy 'at' HH:mm&quot;);</span>
+
+    private final NotificationDispatcher dispatcher;
+    private final AppointmentService appointmentService;
+    private final NotificationLogRepository notificationLogRepository;
+    private final AccessPolicy accessPolicy;
+    private final Clock clock;
+    private final Duration reminderWindow;
+
+    public NotificationService(NotificationDispatcher dispatcher, AppointmentService appointmentService,
+                               NotificationLogRepository notificationLogRepository, AccessPolicy accessPolicy,
+                               Clock clock,
+<span class="fc" id="L53">                               @Value(&quot;${workshop.reminders.before-appointment:24h}&quot;) Duration reminderWindow) {</span>
+<span class="fc" id="L54">        this.dispatcher = dispatcher;</span>
+<span class="fc" id="L55">        this.appointmentService = appointmentService;</span>
+<span class="fc" id="L56">        this.notificationLogRepository = notificationLogRepository;</span>
+<span class="fc" id="L57">        this.accessPolicy = accessPolicy;</span>
+<span class="fc" id="L58">        this.clock = clock;</span>
+<span class="fc" id="L59">        this.reminderWindow = reminderWindow;</span>
+<span class="fc" id="L60">    }</span>
+
+    // ---------- Appointment reminders ----------
+
+    /** Runs on a schedule. Returns how many reminders were sent now (already-sent ones are not counted). */
+    @Scheduled(fixedDelayString = &quot;${workshop.reminders.interval:15m}&quot;,
+            initialDelayString = &quot;${workshop.reminders.initial-delay:1m}&quot;)
+    public int sendAppointmentReminders() {
+<span class="fc" id="L68">        LocalDateTime now = LocalDateTime.now(clock);</span>
+<span class="fc" id="L69">        List&lt;Appointment&gt; upcoming = appointmentService.getUpcomingActiveAppointments(now, now.plus(reminderWindow));</span>
+<span class="fc" id="L70">        int sent = 0;</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        for (Appointment appointment : upcoming) {</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">            if (safeDispatch(appointmentReminder(appointment))) {</span>
+<span class="fc" id="L73">                sent++;</span>
+            }
+<span class="fc" id="L75">        }</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        if (sent &gt; 0) {</span>
+<span class="fc" id="L77">            log.info(&quot;Sent {} appointment reminder(s)&quot;, sent);</span>
+        }
+<span class="fc" id="L79">        return sent;</span>
+    }
+
+    /** Same as the scheduled run, started by a user from the API (reception or admin). */
+    public int sendAppointmentRemindersNow() {
+<span class="nc" id="L84">        accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.ADMIN);</span>
+<span class="nc" id="L85">        return sendAppointmentReminders();</span>
+    }
+
+    // ---------- Car ready ----------
+
+    /** Called by RepairOrderService when an order becomes COMPLETED (inside its transaction). Never throws. */
+    @Transactional
+    public boolean notifyCarReady(RepairOrder order) {
+<span class="fc" id="L93">        return safeDispatch(carReady(order));</span>
+    }
+
+    // ---------- History ----------
+
+    /** Filters are optional: reference prefix (RO-1001, APT-1001) first, then type. */
+    public List&lt;NotificationLog&gt; history(String reference, NotificationType type) {
+<span class="pc bpc" id="L100" title="2 of 4 branches missed.">        if (reference != null &amp;&amp; !reference.isBlank()) {</span>
+<span class="fc" id="L101">            return notificationLogRepository.findByReferenceCodeStartingWithOrderBySentAtDesc(reference.trim());</span>
+        }
+<span class="nc bnc" id="L103" title="All 2 branches missed.">        if (type != null) {</span>
+<span class="nc" id="L104">            return notificationLogRepository.findByTypeOrderBySentAtDesc(type);</span>
+        }
+<span class="nc" id="L106">        return notificationLogRepository.findAllByOrderBySentAtDesc();</span>
+    }
+
+    // ---------- Messages ----------
+
+    static Notification appointmentReminder(Appointment appointment) {
+<span class="fc" id="L112">        Customer customer = appointment.getCustomer();</span>
+<span class="fc" id="L113">        Vehicle vehicle = appointment.getVehicle();</span>
+<span class="fc" id="L114">        String reference = appointment.getCode() + &quot;@&quot; + appointment.getStartTime();</span>
+<span class="fc" id="L115">        String message = &quot;Hello &quot; + customer.getFullName() + &quot;, this is a reminder of your &quot;</span>
+<span class="fc" id="L116">                + appointment.getType().name().toLowerCase().replace('_', ' ') + &quot; appointment on &quot;</span>
+<span class="fc" id="L117">                + appointment.getStartTime().format(DATE_TIME) + &quot; for your &quot; + vehicle.getDescription()</span>
+<span class="fc" id="L118">                + &quot;. Reference &quot; + appointment.getCode() + &quot;.&quot;;</span>
+<span class="fc" id="L119">        return new Notification(NotificationType.APPOINTMENT_REMINDER, reference, customer.getFullName(),</span>
+<span class="fc" id="L120">                contactOf(customer), &quot;Appointment reminder &quot; + appointment.getCode(), message);</span>
+    }
+
+    static Notification carReady(RepairOrder order) {
+<span class="fc" id="L124">        Customer customer = order.getCustomer();</span>
+<span class="fc" id="L125">        String message = &quot;Hello &quot; + customer.getFullName() + &quot;, your &quot; + order.getVehicle().getDescription()</span>
+<span class="fc" id="L126">                + &quot; is ready for pickup. Repair order &quot; + order.getCode() + &quot;.&quot;;</span>
+<span class="fc" id="L127">        return new Notification(NotificationType.CAR_READY, order.getCode(), customer.getFullName(),</span>
+<span class="fc" id="L128">                contactOf(customer), &quot;Your car is ready (&quot; + order.getCode() + &quot;)&quot;, message);</span>
+    }
+
+    private static String contactOf(Customer customer) {
+<span class="pc bpc" id="L132" title="1 of 4 branches missed.">        return customer.getEmail() != null &amp;&amp; !customer.getEmail().isBlank() ? customer.getEmail() : customer.getPhone();</span>
+    }
+
+    private boolean safeDispatch(Notification notification) {
+        try {
+<span class="fc" id="L137">            return dispatcher.dispatch(notification);</span>
+<span class="fc" id="L138">        } catch (RuntimeException ex) {</span>
+<span class="fc" id="L139">            log.error(&quot;Could not send {} for {}: {}&quot;, notification.type(), notification.referenceCode(),</span>
+<span class="fc" id="L140">                    ex.getMessage());</span>
+<span class="fc" id="L141">            return false;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

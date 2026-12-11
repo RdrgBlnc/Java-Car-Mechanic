@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AppointmentResponse.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.dto.response</a> &gt; <span class="el_source">AppointmentResponse.java</span></div><h1>AppointmentResponse.java</h1><pre class="source lang-java linenums">package com.carworkshop.dto.response;
+
+import com.carworkshop.model.Appointment;
+import com.carworkshop.model.enums.AppointmentStatus;
+import com.carworkshop.model.enums.AppointmentType;
+
+import java.time.LocalDateTime;
+
+<span class="nc" id="L9">public record AppointmentResponse(</span>
+        String code,
+        String customerCode,
+        String customerName,
+        String vehicleCode,
+        String licensePlate,
+        String mechanicCode,
+        String mechanicName,
+        LocalDateTime startTime,
+        LocalDateTime endTime,
+        int durationMinutes,
+        AppointmentType type,
+        AppointmentStatus status,
+        String notes
+) {
+
+    public static AppointmentResponse from(Appointment appointment) {
+<span class="nc" id="L26">        return new AppointmentResponse(</span>
+<span class="nc" id="L27">                appointment.getCode(),</span>
+<span class="nc" id="L28">                appointment.getCustomer().getCode(),</span>
+<span class="nc" id="L29">                appointment.getCustomer().getFullName(),</span>
+<span class="nc" id="L30">                appointment.getVehicle().getCode(),</span>
+<span class="nc" id="L31">                appointment.getVehicle().getLicensePlate(),</span>
+<span class="nc" id="L32">                appointment.getMechanic().getCode(),</span>
+<span class="nc" id="L33">                appointment.getMechanic().getFullName(),</span>
+<span class="nc" id="L34">                appointment.getStartTime(),</span>
+<span class="nc" id="L35">                appointment.getEndTime(),</span>
+<span class="nc" id="L36">                appointment.getDurationMinutes(),</span>
+<span class="nc" id="L37">                appointment.getType(),</span>
+<span class="nc" id="L38">                appointment.getStatus(),</span>
+<span class="nc" id="L39">                appointment.getNotes());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

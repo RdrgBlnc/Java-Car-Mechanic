@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SparePartUpdateRequest.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.dto.request</a> &gt; <span class="el_source">SparePartUpdateRequest.java</span></div><h1>SparePartUpdateRequest.java</h1><pre class="source lang-java linenums">package com.carworkshop.dto.request;
+
+import com.carworkshop.model.SparePart;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+
+import java.math.BigDecimal;
+
+/** Changes a part's name, price or reorder level. Stock changes go through POST /api/parts/{code}/stock. */
+<span class="fc" id="L15">public record SparePartUpdateRequest(</span>
+        @NotBlank(message = &quot;Name is required&quot;)
+        @Size(max = 100, message = &quot;Name can have at most 100 characters&quot;)
+        String name,
+
+        @NotNull(message = &quot;Unit price is required&quot;)
+        @DecimalMin(value = &quot;0.01&quot;, message = &quot;Unit price must be greater than zero&quot;)
+        @Digits(integer = 8, fraction = 2, message = &quot;Unit price can have at most 2 decimals&quot;)
+        BigDecimal unitPrice,
+
+        @NotNull(message = &quot;Reorder level is required&quot;)
+        @PositiveOrZero(message = &quot;Reorder level cannot be negative&quot;)
+        @Max(value = SparePart.MAX_QUANTITY, message = &quot;Reorder level is too large&quot;)
+        Integer reorderLevel
+) {
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

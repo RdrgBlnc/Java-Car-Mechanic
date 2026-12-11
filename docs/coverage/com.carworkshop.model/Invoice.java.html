@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Invoice.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.model</a> &gt; <span class="el_source">Invoice.java</span></div><h1>Invoice.java</h1><pre class="source lang-java linenums">package com.carworkshop.model;
+
+import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.exception.OverpaymentException;
+import com.carworkshop.model.enums.PaymentMethod;
+import com.carworkshop.model.enums.PaymentStatus;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import static com.carworkshop.model.DomainValidation.requireNonNegativeAmount;
+import static com.carworkshop.model.DomainValidation.requireNonNull;
+import static com.carworkshop.model.DomainValidation.requirePositiveAmount;
+import static com.carworkshop.model.DomainValidation.requireText;
+
+/**
+ * The bill for a completed repair order (F6/C4), e.g. INV-0001. One invoice per order.
+ * Its amounts are the ACTUAL costs (hours worked x rate + parts used), frozen when it is issued.
+ *
+ * Payments are registered here so the rules hold whoever calls: no zero or negative payments,
+ * no overpayment, status PENDING -&gt; PARTIALLY_PAID -&gt; PAID. {@code @Version} stops two cashiers
+ * from registering payments on the same invoice at the same moment (the second gets a 409).
+ */
+@Entity
+@Table(name = &quot;invoices&quot;)
+public class Invoice {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    /** Business ID shown to users, e.g. INV-0001. */
+    @Column(unique = true, length = 20)
+    private String code;
+
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;repair_order_id&quot;, nullable = false, unique = true)
+    private RepairOrder repairOrder;
+
+    /** The approved quote the invoice is compared with. */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;quote_id&quot;, nullable = false)
+    private Quote quote;
+
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal labourAmount;
+
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal partsAmount;
+
+    /** Copy of the approved quote total, so the report shows estimate vs actual even if quotes change. */
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal quotedAmount;
+
+    /** True when the actual cost was above the quote and the customer accepted the difference. */
+    @Column(nullable = false)
+    private boolean overQuoteAccepted;
+
+<span class="fc" id="L78">    @Column(nullable = false, precision = 12, scale = 2)</span>
+    private BigDecimal paidAmount = new BigDecimal(&quot;0.00&quot;);
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private PaymentStatus status;
+
+    @Column(nullable = false)
+    private LocalDateTime issuedAt;
+
+    @Column(nullable = false, length = 40)
+    private String issuedBy;
+
+<span class="fc" id="L91">    @OneToMany(mappedBy = &quot;invoice&quot;, cascade = CascadeType.ALL, orphanRemoval = true)</span>
+    @OrderBy(&quot;id ASC&quot;)
+    private List&lt;Payment&gt; payments = new ArrayList&lt;&gt;();
+
+    @Version
+    private long version;
+
+    /** Required by JPA only. */
+<span class="fc" id="L99">    protected Invoice() {</span>
+<span class="fc" id="L100">    }</span>
+
+    public Invoice(RepairOrder repairOrder, Quote quote, BigDecimal labourAmount, BigDecimal partsAmount,
+<span class="fc" id="L103">                   boolean overQuoteAccepted, LocalDateTime issuedAt, String issuedBy) {</span>
+<span class="fc" id="L104">        this.repairOrder = requireNonNull(repairOrder, &quot;Repair order&quot;);</span>
+<span class="fc" id="L105">        this.quote = requireNonNull(quote, &quot;Quote&quot;);</span>
+<span class="fc" id="L106">        this.labourAmount = requireNonNegativeAmount(labourAmount, &quot;Labour amount&quot;);</span>
+<span class="fc" id="L107">        this.partsAmount = requireNonNegativeAmount(partsAmount, &quot;Parts amount&quot;);</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">        if (getTotalAmount().signum() &lt;= 0) {</span>
+<span class="nc" id="L109">            throw new InvalidRequestException(&quot;Repair order &quot; + repairOrder.getCode()</span>
+                    + &quot; has no labour or parts to invoice&quot;);
+        }
+<span class="fc" id="L112">        this.quotedAmount = requireNonNegativeAmount(quote.getTotalAmount(), &quot;Quoted amount&quot;);</span>
+<span class="fc" id="L113">        this.overQuoteAccepted = overQuoteAccepted;</span>
+<span class="fc" id="L114">        this.issuedAt = requireNonNull(issuedAt, &quot;Issued at&quot;);</span>
+<span class="fc" id="L115">        this.issuedBy = requireText(issuedBy, &quot;Issued by&quot;);</span>
+<span class="fc" id="L116">        this.status = PaymentStatus.PENDING;</span>
+<span class="fc" id="L117">    }</span>
+
+    public void assignCode(String code) {
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">        if (this.code != null) {</span>
+<span class="nc" id="L121">            throw new IllegalStateException(&quot;Invoice already has code &quot; + this.code);</span>
+        }
+<span class="fc" id="L123">        this.code = requireText(code, &quot;Invoice code&quot;);</span>
+<span class="fc" id="L124">    }</span>
+
+    /**
+     * Registers money received from the customer. 200 and 200.00 are the same amount:
+     * every comparison uses compareTo, never equals.
+     */
+    public Payment registerPayment(BigDecimal amount, PaymentMethod method, String reference,
+                                   LocalDateTime paidAt, String receivedBy) {
+<span class="fc" id="L132">        BigDecimal paid = requirePositiveAmount(amount, &quot;Payment amount&quot;);</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        if (status == PaymentStatus.PAID) {</span>
+<span class="fc" id="L134">            throw new OverpaymentException(&quot;Invoice &quot; + code + &quot; is already fully paid&quot;);</span>
+        }
+<span class="fc" id="L136">        BigDecimal outstanding = getOutstandingAmount();</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        if (paid.compareTo(outstanding) &gt; 0) {</span>
+<span class="fc" id="L138">            throw new OverpaymentException(code, paid, outstanding);</span>
+        }
+<span class="fc" id="L140">        Payment payment = new Payment(this, paid, method, reference, paidAt, receivedBy);</span>
+<span class="fc" id="L141">        payments.add(payment);</span>
+<span class="fc" id="L142">        paidAmount = paidAmount.add(paid);</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        status = getOutstandingAmount().signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIALLY_PAID;</span>
+<span class="fc" id="L144">        return payment;</span>
+    }
+
+    public BigDecimal getTotalAmount() {
+<span class="fc" id="L148">        return labourAmount.add(partsAmount);</span>
+    }
+
+    public BigDecimal getOutstandingAmount() {
+<span class="fc" id="L152">        return getTotalAmount().subtract(paidAmount);</span>
+    }
+
+    /** Actual minus quoted: positive = more expensive than the quote. */
+    public BigDecimal getDifferenceFromQuote() {
+<span class="fc" id="L157">        return getTotalAmount().subtract(quotedAmount);</span>
+    }
+
+    public boolean isPaid() {
+<span class="fc bfc" id="L161" title="All 2 branches covered.">        return status == PaymentStatus.PAID;</span>
+    }
+
+    public Long getId() {
+<span class="fc" id="L165">        return id;</span>
+    }
+
+    public String getCode() {
+<span class="fc" id="L169">        return code;</span>
+    }
+
+    public RepairOrder getRepairOrder() {
+<span class="fc" id="L173">        return repairOrder;</span>
+    }
+
+    public Quote getQuote() {
+<span class="fc" id="L177">        return quote;</span>
+    }
+
+    public BigDecimal getLabourAmount() {
+<span class="fc" id="L181">        return labourAmount;</span>
+    }
+
+    public BigDecimal getPartsAmount() {
+<span class="fc" id="L185">        return partsAmount;</span>
+    }
+
+    public BigDecimal getQuotedAmount() {
+<span class="fc" id="L189">        return quotedAmount;</span>
+    }
+
+    public boolean isOverQuoteAccepted() {
+<span class="fc" id="L193">        return overQuoteAccepted;</span>
+    }
+
+    public BigDecimal getPaidAmount() {
+<span class="fc" id="L197">        return paidAmount;</span>
+    }
+
+    public PaymentStatus getStatus() {
+<span class="fc" id="L201">        return status;</span>
+    }
+
+    public LocalDateTime getIssuedAt() {
+<span class="fc" id="L205">        return issuedAt;</span>
+    }
+
+    public String getIssuedBy() {
+<span class="fc" id="L209">        return issuedBy;</span>
+    }
+
+    public List&lt;Payment&gt; getPayments() {
+<span class="fc" id="L213">        return Collections.unmodifiableList(payments);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

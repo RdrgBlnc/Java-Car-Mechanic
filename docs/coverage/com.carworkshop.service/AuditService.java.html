@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuditService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service</a> &gt; <span class="el_source">AuditService.java</span></div><h1>AuditService.java</h1><pre class="source lang-java linenums">package com.carworkshop.service;
+
+import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.model.AuditEntry;
+import com.carworkshop.model.enums.AuditAction;
+import com.carworkshop.repository.AuditEntryRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Writes the audit log: who changed what, and when.
+ * Everyone calls this when a cost, quote, budget, rate or approval changes.
+ *
+ * Example:
+ *   auditService.recordFieldChange(&quot;Quote&quot;, quote.getCode(), &quot;amount&quot;, oldAmount, newAmount, currentUser);
+ */
+@Service
+@Transactional
+public class AuditService {
+
+    public static final String SYSTEM_USER = &quot;system&quot;;
+
+    private final AuditEntryRepository auditEntryRepository;
+    private final Clock clock;
+
+<span class="fc" id="L33">    public AuditService(AuditEntryRepository auditEntryRepository, Clock clock) {</span>
+<span class="fc" id="L34">        this.auditEntryRepository = auditEntryRepository;</span>
+<span class="fc" id="L35">        this.clock = clock;</span>
+<span class="fc" id="L36">    }</span>
+
+    public AuditEntry record(String entityType, String entityId, AuditAction action, String fieldName,
+                             Object oldValue, Object newValue, String performedBy) {
+<span class="fc" id="L40">        AuditEntry entry = new AuditEntry(entityType, entityId, action, fieldName,</span>
+<span class="fc" id="L41">                asText(oldValue), asText(newValue), resolveUser(performedBy), LocalDateTime.now(clock));</span>
+<span class="fc" id="L42">        return auditEntryRepository.save(entry);</span>
+    }
+
+    public AuditEntry recordCreation(String entityType, String entityId, String performedBy) {
+<span class="fc" id="L46">        return record(entityType, entityId, AuditAction.CREATED, null, null, null, performedBy);</span>
+    }
+
+    /** Writes nothing (and returns empty) when the value did not really change. */
+    public Optional&lt;AuditEntry&gt; recordFieldChange(String entityType, String entityId, String fieldName,
+                                                  Object oldValue, Object newValue, String performedBy) {
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        if (sameValue(oldValue, newValue)) {</span>
+<span class="fc" id="L53">            return Optional.empty();</span>
+        }
+<span class="fc" id="L55">        return Optional.of(record(entityType, entityId, AuditAction.UPDATED, fieldName,</span>
+                oldValue, newValue, performedBy));
+    }
+
+    public AuditEntry recordStatusChange(String entityType, String entityId, Enum&lt;?&gt; from, Enum&lt;?&gt; to,
+                                         String performedBy) {
+<span class="fc" id="L61">        return record(entityType, entityId, AuditAction.STATUS_CHANGED, &quot;status&quot;, from, to, performedBy);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;AuditEntry&gt; getHistory(String entityType, String entityId) {
+<span class="nc" id="L66">        return auditEntryRepository.findByEntityTypeAndEntityIdOrderByPerformedAtDesc(entityType, entityId);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;AuditEntry&gt; getActionsBy(String username) {
+<span class="nc" id="L71">        return auditEntryRepository.findByPerformedByOrderByPerformedAtDesc(username);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;AuditEntry&gt; getEntriesBetween(LocalDateTime from, LocalDateTime to) {
+<span class="pc bpc" id="L76" title="3 of 6 branches missed.">        if (from == null || to == null || from.isAfter(to)) {</span>
+<span class="fc" id="L77">            throw new InvalidRequestException(&quot;The 'from' date must be before the 'to' date&quot;);</span>
+        }
+<span class="nc" id="L79">        return auditEntryRepository.findByPerformedAtBetweenOrderByPerformedAtDesc(from, to);</span>
+    }
+
+    /** 200 and 200.00 are the same amount, even though BigDecimal.equals() says otherwise. */
+    public static boolean sameValue(Object oldValue, Object newValue) {
+<span class="pc bpc" id="L84" title="1 of 4 branches missed.">        if (oldValue instanceof BigDecimal oldAmount &amp;&amp; newValue instanceof BigDecimal newAmount) {</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">            return oldAmount.compareTo(newAmount) == 0;</span>
+        }
+<span class="fc" id="L87">        return Objects.equals(oldValue, newValue);</span>
+    }
+
+    private static String asText(Object value) {
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L92">            return null;</span>
+        }
+<span class="fc bfc" id="L94" title="All 2 branches covered.">        if (value instanceof BigDecimal amount) {</span>
+<span class="fc" id="L95">            return amount.toPlainString();</span>
+        }
+<span class="fc" id="L97">        return value.toString();</span>
+    }
+
+    private static String resolveUser(String performedBy) {
+<span class="pc bpc" id="L101" title="1 of 4 branches missed.">        return (performedBy == null || performedBy.isBlank()) ? SYSTEM_USER : performedBy.trim();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

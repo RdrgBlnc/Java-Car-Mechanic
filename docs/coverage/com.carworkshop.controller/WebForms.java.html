@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WebForms.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.controller</a> &gt; <span class="el_source">WebForms.java</span></div><h1>WebForms.java</h1><pre class="source lang-java linenums">package com.carworkshop.controller;
+
+import com.carworkshop.exception.InvalidRequestException;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Turns the text fields of an HTML form into the values the request DTOs expect.
+ * A wrong value throws {@link InvalidRequestException} with a message for the user, so the web pages
+ * show the same messages as the REST API (the DTOs keep their Bean Validation rules).
+ */
+@Component
+public class WebForms {
+
+    private final Validator validator;
+
+<span class="fc" id="L26">    public WebForms(Validator validator) {</span>
+<span class="fc" id="L27">        this.validator = validator;</span>
+<span class="fc" id="L28">    }</span>
+
+    /** Runs the Bean Validation rules of a request DTO, like {@code @Valid} does for the REST API. */
+    public &lt;T&gt; T validate(T request) {
+<span class="fc" id="L32">        Set&lt;ConstraintViolation&lt;T&gt;&gt; violations = validator.validate(request);</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        if (!violations.isEmpty()) {</span>
+<span class="fc" id="L34">            throw new InvalidRequestException(violations.stream()</span>
+<span class="fc" id="L35">                    .map(ConstraintViolation::getMessage)</span>
+<span class="fc" id="L36">                    .sorted()</span>
+<span class="fc" id="L37">                    .collect(Collectors.joining(&quot;; &quot;)));</span>
+        }
+<span class="fc" id="L39">        return request;</span>
+    }
+
+    /** Trimmed text, or null when the field was left empty. */
+    public static String text(String value) {
+<span class="fc bfc" id="L44" title="All 4 branches covered.">        return value == null || value.isBlank() ? null : value.trim();</span>
+    }
+
+    public static BigDecimal decimal(String value, String label) {
+<span class="fc" id="L48">        String text = text(value);</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (text == null) {</span>
+<span class="fc" id="L50">            return null;</span>
+        }
+        try {
+<span class="fc" id="L53">            return new BigDecimal(text.replace(',', '.'));</span>
+<span class="fc" id="L54">        } catch (NumberFormatException e) {</span>
+<span class="fc" id="L55">            throw new InvalidRequestException(label + &quot; must be a number (was '&quot; + text + &quot;')&quot;);</span>
+        }
+    }
+
+    public static Integer integer(String value, String label) {
+<span class="fc" id="L60">        String text = text(value);</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        if (text == null) {</span>
+<span class="fc" id="L62">            return null;</span>
+        }
+        try {
+<span class="fc" id="L65">            return Integer.valueOf(text);</span>
+<span class="fc" id="L66">        } catch (NumberFormatException e) {</span>
+<span class="fc" id="L67">            throw new InvalidRequestException(label + &quot; must be a whole number (was '&quot; + text + &quot;')&quot;);</span>
+        }
+    }
+
+    /** From an {@code &lt;input type=&quot;date&quot;&gt;}: 2026-12-04. */
+    public static LocalDate date(String value, String label) {
+<span class="fc" id="L73">        String text = text(value);</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">        if (text == null) {</span>
+<span class="nc" id="L75">            return null;</span>
+        }
+        try {
+<span class="fc" id="L78">            return LocalDate.parse(text);</span>
+<span class="fc" id="L79">        } catch (DateTimeParseException e) {</span>
+<span class="fc" id="L80">            throw new InvalidRequestException(label + &quot; must be a date like 2026-12-04 (was '&quot; + text + &quot;')&quot;);</span>
+        }
+    }
+
+    /** From an {@code &lt;input type=&quot;datetime-local&quot;&gt;}: 2026-12-04T10:30. */
+    public static LocalDateTime dateTime(String value, String label) {
+<span class="fc" id="L86">        String text = text(value);</span>
+<span class="pc bpc" id="L87" title="1 of 2 branches missed.">        if (text == null) {</span>
+<span class="nc" id="L88">            return null;</span>
+        }
+        try {
+<span class="fc" id="L91">            return LocalDateTime.parse(text);</span>
+<span class="nc" id="L92">        } catch (DateTimeParseException e) {</span>
+<span class="nc" id="L93">            throw new InvalidRequestException(label + &quot; must be a date and time like 2026-12-04T10:30 (was '&quot;</span>
+                    + text + &quot;')&quot;);
+        }
+    }
+
+    public static &lt;E extends Enum&lt;E&gt;&gt; E enumValue(Class&lt;E&gt; type, String value, String label) {
+<span class="fc" id="L99">        String text = text(value);</span>
+<span class="pc bpc" id="L100" title="1 of 2 branches missed.">        if (text == null) {</span>
+<span class="nc" id="L101">            return null;</span>
+        }
+        try {
+<span class="fc" id="L104">            return Enum.valueOf(type, text.toUpperCase(Locale.ROOT));</span>
+<span class="fc" id="L105">        } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L106">            throw new InvalidRequestException(label + &quot; '&quot; + text + &quot;' is not valid&quot;);</span>
+        }
+    }
+
+    /** A checkbox is sent only when it is ticked. */
+    public static boolean checked(String value) {
+<span class="pc bpc" id="L112" title="2 of 6 branches missed.">        return value != null &amp;&amp; !value.isBlank() &amp;&amp; !&quot;false&quot;.equalsIgnoreCase(value.trim());</span>
+    }
+
+    /**
+     * Where to go back after a form: only a path inside this application, never another site
+     * (a value like {@code //evil.example} or {@code https://...} falls back to {@code fallback}).
+     */
+    public static String safeReturnPath(String back, String fallback) {
+<span class="fc" id="L120">        String path = text(back);</span>
+<span class="fc bfc" id="L121" title="All 8 branches covered.">        if (path == null || !path.startsWith(&quot;/&quot;) || path.startsWith(&quot;//&quot;) || path.contains(&quot;\\&quot;)</span>
+<span class="pc bpc" id="L122" title="2 of 4 branches missed.">                || path.contains(&quot;\r&quot;) || path.contains(&quot;\n&quot;)) {</span>
+<span class="fc" id="L123">            return fallback;</span>
+        }
+<span class="fc" id="L125">        return path;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
