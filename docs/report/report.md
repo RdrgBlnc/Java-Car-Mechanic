@@ -8,6 +8,7 @@ subtitle: "CP2 Final Project – Team 10 – Final report"
 **Team 10:** Nicolas (Person A), Laura (Person B), Rodrigo (Person C), Iciar (Person D)\
 **Technology:** Java 21, Spring Boot 3.5, Maven, H2 (database file), Spring Data JPA, Thymeleaf, JUnit 5,
 Mockito, JaCoCo, springdoc (Swagger UI)\
+**Repository:** https://github.com/RdrgBlnc/Java-Car-Mechanic.git\
 **Submission:** `Team10_FinalProject.zip` (source in `src/`, documents in `docs/`, coverage in `docs/coverage/`)
 
 ## 1. Introduction
@@ -171,10 +172,18 @@ Thymeleaf pages share one fragment for the logo, navigation, signed-in user and 
 
 ## 12. Testing summary
 
-**46 test classes, 289 test methods**, run with `mvnw clean test`. Tests follow Arrange / Act / Assert,
+**46 test classes, 289 test methods (296 test runs, counting each case of the parameterized tests)**,
+run with `mvnw clean test`. Tests follow Arrange / Act / Assert,
 name the behaviour (`calculateForOrder_rejectsOrderThatIsCompletedButNotInvoiced`) and use
 `assertThrows`. Unit tests use Mockito; integration tests (bonus) start the whole app with MockMvc and
-H2. JaCoCo report: `docs/coverage/` (target ≥ 70% on `service`).
+H2. JaCoCo report: `docs/coverage/index.html`.
+
+| Check | Result |
+|---------------------------------------------|---------------------------------------------------|
+| `mvnw clean package` on a fresh clone (11 Dec 2026, macOS, Java 21.0.13) | Build succeeded: 296 tests run, 0 failures, 0 errors, 0 skipped |
+| JaCoCo line coverage, `service` package (target ≥ 70%) | **93.2%** (82.6% of branches); `service.pricing` 100%, `service.notification` 91.9% |
+| JaCoCo line coverage, whole project | 89.5% (76.1% of branches) |
+| JAR copied to another folder and started with `java -jar` | Started in about 2 s with the demo data; pages, REST API and Swagger UI answered |
 
 | Area | Tests | Edge / error cases |
 |------------------|----------------------------------------|------------------------------------------|
