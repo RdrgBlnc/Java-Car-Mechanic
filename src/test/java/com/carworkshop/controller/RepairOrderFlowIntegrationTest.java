@@ -137,16 +137,16 @@ class RepairOrderFlowIntegrationTest {
         send("engine1", get("/api/repair-orders/" + code + "/lock"), null)
                 .andExpect(jsonPath("$.heldByYou").value(true));
 
-        mockMvc.perform(get("/api/repair-orders/" + code))
+        mockMvc.perform(get("/api/repair-orders/" + code).header(ApiHeaders.CURRENT_USER, "reception1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.totalHours").value(2.5))
                 .andExpect(jsonPath("$.jobs[0].completed").value(true));
-        mockMvc.perform(get("/api/repair-orders/" + code + "/work-logs"))
+        mockMvc.perform(get("/api/repair-orders/" + code + "/work-logs").header(ApiHeaders.CURRENT_USER, "reception1"))
                 .andExpect(jsonPath("$.length()").value(1));
 
         // F4: completing the order sent exactly one "car ready" notice
-        mockMvc.perform(get("/api/notifications").param("reference", code))
+        mockMvc.perform(get("/api/notifications").param("reference", code).header(ApiHeaders.CURRENT_USER, "reception1"))
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].type").value("CAR_READY"))
                 .andExpect(jsonPath("$[0].contact").value("john.flow@example.com"));

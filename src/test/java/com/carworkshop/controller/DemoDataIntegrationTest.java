@@ -74,7 +74,7 @@ class DemoDataIntegrationTest {
     @Test
     @DirtiesContext // changes the stored rule
     void financeSwitchesToAFixedFee_andThePayFollows() throws Exception {
-        mockMvc.perform(get("/api/mechanic-pay/rule"))
+        mockMvc.perform(get("/api/mechanic-pay/rule").header(ApiHeaders.CURRENT_USER, "finance1"))
                 .andExpect(jsonPath("$.type").value("PERCENTAGE"))
                 .andExpect(jsonPath("$.defaultRule").value(true));
 
