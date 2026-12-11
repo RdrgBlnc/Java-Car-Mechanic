@@ -87,6 +87,16 @@ class CustomerServiceTest {
     }
 
     @Test
+    void customerReads_requireASignedInUserBeforeQueryingTheDatabase() {
+        when(accessPolicy.requireCurrentUser())
+                .thenThrow(new UnauthorizedActionException("This action requires a user"));
+
+        assertThrows(UnauthorizedActionException.class, () -> customerService.searchCustomers(null));
+        assertThrows(UnauthorizedActionException.class, () -> customerService.getCustomer("CUS-0001"));
+        verifyNoInteractions(customerRepository);
+    }
+
+    @Test
     void searchCustomers_withBlankTerm_returnsAllCustomers() {
         when(customerRepository.findAllByOrderByLastNameAscFirstNameAsc()).thenReturn(List.of(TestData.customer()));
 

@@ -38,7 +38,8 @@ Full list: `docs/report/requirements.md`.
 | FINANCE | `finance1` | Invoices, payments, hourly rates, mechanic pay, audit log |
 | ADMIN | `admin1` | Everything; force-releases locks |
 
-Everybody can read; every change checks the role in the service layer (403 otherwise).
+Every web page and customer read requires a signed-in user; every change checks the role in the service
+layer (403 otherwise).
 
 | ID | Feature | Summary |
 |-----|--------------------|---------------------------------------------------------------------------|

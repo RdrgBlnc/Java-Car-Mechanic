@@ -118,11 +118,11 @@ class WebFormsFlowTest {
         submit("finance1", post(orderPage + "/payments").param("amount", "67.50").param("method", "CARD"));
         assertThat(statusOf(order)).isEqualTo(RepairOrderStatus.CLOSED);
 
-        mockMvc.perform(get(orderPage))
+        mockMvc.perform(as("finance1", get(orderPage)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("CLOSED")))
                 .andExpect(content().string(containsString("67.50 EUR")));
-        mockMvc.perform(get("/customers/" + customerCode))
+        mockMvc.perform(as("finance1", get("/customers/" + customerCode)))
                 .andExpect(content().string(containsString("7777WEB")))
                 .andExpect(content().string(containsString(order)));
     }
@@ -148,7 +148,7 @@ class WebFormsFlowTest {
         assertThat(appointments.findByCode(booked).orElseThrow().getStatus())
                 .isEqualTo(AppointmentStatus.CONFIRMED);
 
-        mockMvc.perform(get(page))
+        mockMvc.perform(as("reception1", get(page)))
                 .andExpect(content().string(containsString(booked)))
                 .andExpect(content().string(containsString("CONFIRMED")));
     }

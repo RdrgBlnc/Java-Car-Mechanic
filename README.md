@@ -4,6 +4,8 @@
 
 Final project (CP2), Team 10. Spring Boot 3 + Java 21 + Maven + H2 + Thymeleaf.
 
+Git repository: https://github.com/RdrgBlnc/Java-Car-Mechanic
+
 Submitted as `Team10_FinalProject.zip`. Where to find each part in this folder:
 
 | What | Where |
@@ -106,8 +108,13 @@ docs/
 
 ## API implemented so far (Person A)
 
-Reading is open to everybody. Changes need the `X-User-Id` header with a RECEPTIONIST or ADMIN user
-(the hourly rate: FINANCE or ADMIN; completing an appointment: also MECHANIC), otherwise 403.
+All pages and customer reads require a signed-in user. Changes need the `X-User-Id` header with a
+RECEPTIONIST or ADMIN user (the hourly rate: FINANCE or ADMIN; completing an appointment: also MECHANIC),
+otherwise 403.
+
+The web login stores the selected demo user in the session. For the REST API, `X-User-Id` is a demo
+stand-in for real authentication, not a secure identity mechanism: a caller who knows a username can
+impersonate it. Full Spring Security with password hashing is future work.
 
 | Method | URL | What it does |
 |---|---|---|
@@ -218,7 +225,7 @@ Ready-made requests: `docs/requests/person-d.http` (run `person-c.http` first). 
 | Method | URL | What it does |
 |---|---|---|
 | GET / POST | `/login`, `/logout` | Sign in as a demo user (kept in the HTTP session) / sign out |
-| GET | `/dashboard`, `/customers`, `/appointments`, `/repair-orders`, `/parts`, `/invoices`, `/mechanics` | Pages; readable without signing in |
+| GET | `/dashboard`, `/customers`, `/appointments`, `/repair-orders`, `/parts`, `/invoices`, `/mechanics` | Pages; signed-in users only |
 | GET | `/mechanic-pay`, `/audit` | Pay worksheet and audit log — FINANCE, ADMIN (a mechanic sees their own pay) |
 | POST | `/customers`, `/customers/{code}/vehicles` | Register a customer / a vehicle |
 | POST | `/appointments`, `/appointments/{code}/{confirm,complete,missed,cancel}` | Book / change an appointment |

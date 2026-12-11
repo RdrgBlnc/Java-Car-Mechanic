@@ -7,6 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
+import com.carworkshop.security.HeaderUserContext;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -27,7 +28,7 @@ class DemoDataIntegrationTest {
 
     @Test
     void johnSmithHasTwoCars() throws Exception {
-        mockMvc.perform(get("/api/customers/CUS-0001"))
+        mockMvc.perform(get("/api/customers/CUS-0001").header(ApiHeaders.CURRENT_USER, "reception1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lastName").value("Smith"))
                 .andExpect(jsonPath("$.vehicles.length()").value(2));
@@ -52,7 +53,7 @@ class DemoDataIntegrationTest {
 
     @Test
     void dashboardShowsTheDemoData() throws Exception {
-        mockMvc.perform(get("/dashboard"))
+        mockMvc.perform(get("/dashboard").sessionAttr(HeaderUserContext.SESSION_USER, "reception1"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("John Smith")))
                 .andExpect(content().string(containsString("Timing belt kit")));

@@ -20,7 +20,7 @@ import java.util.Map;
 
 /**
  * F1: register, search, view and update customers.
- * Reading is open to everybody; registering and updating: RECEPTIONIST or ADMIN.
+ * Reading requires a signed-in user; registering and updating: RECEPTIONIST or ADMIN.
  */
 @Service
 @Transactional
@@ -58,6 +58,7 @@ public class CustomerService {
     /** Other services use this to load a customer: it never returns null. */
     @Transactional(readOnly = true)
     public Customer getCustomer(String code) {
+        accessPolicy.requireCurrentUser();
         return customerRepository.findByCode(code)
                 .orElseThrow(() -> new CustomerNotFoundException(code));
     }
@@ -65,6 +66,7 @@ public class CustomerService {
     /** Blank term = all customers, sorted by last name. */
     @Transactional(readOnly = true)
     public List<Customer> searchCustomers(String term) {
+        accessPolicy.requireCurrentUser();
         if (term == null || term.isBlank()) {
             return customerRepository.findAllByOrderByLastNameAscFirstNameAsc();
         }

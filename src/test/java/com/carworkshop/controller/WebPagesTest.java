@@ -33,6 +33,9 @@ class WebPagesTest {
 
     private ResultActions pageShows(String url, String user, String... texts) throws Exception {
         var request = get(url);
+        if (user == null && !url.equals("/login")) {
+            user = "reception1";
+        }
         if (user != null) {
             request.sessionAttr(HeaderUserContext.SESSION_USER, user);
         }
@@ -48,7 +51,7 @@ class WebPagesTest {
 
     @Test
     void everyPageRendersWithTheStartUpDemoData() throws Exception {
-        pageShows("/dashboard", null, "Dashboard", "RO-1001", "Sign in");
+        pageShows("/dashboard", null, "Dashboard", "RO-1001", "Sign out");
         pageShows("/customers", null, "John Smith", "Mary Jones", "New customer");
         pageShows("/customers?search=jones", null, "Mary Jones");
         pageShows("/customers/CUS-0001", null, "5678DEF", "RO-1002", "Add a vehicle");
@@ -82,8 +85,17 @@ class WebPagesTest {
     }
 
     @Test
+    void customerDataPagesRequireSignIn() throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/customers"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void unknownCodeShowsANotFoundPage() throws Exception {
-        mockMvc.perform(get("/repair-orders/RO-9999"))
+        mockMvc.perform(get("/repair-orders/RO-9999")
+                        .sessionAttr(HeaderUserContext.SESSION_USER, "reception1"))
                 .andExpect(status().isNotFound())
                 .andExpect(content().string(containsString("RO-9999")))
                 .andExpect(content().string(containsString("Back to the dashboard")));

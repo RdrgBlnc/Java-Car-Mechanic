@@ -16,7 +16,10 @@ This is a temporary integration decision that keeps controllers usable before au
 
 **Update (final version).** The web pages add a sign-in page (`/login`): the chosen user is kept in the
 HTTP session and `HeaderUserContext` reads it when there is no header, so the web forms and the API use the
-same role checks. There are still no passwords; Spring Security is listed as future work in the report.
+same role checks. There are still no passwords; Spring Security with BCrypt is listed as future work in
+the report. The header is a demo stand-in, not authentication: anyone who knows a username can forge it.
+The dashboard and web pages require a signed-in session, and customer reads require a signed-in user in
+`CustomerService`, so anonymous requests cannot read customer contact data.
 
 ## Role checks on customers, vehicles, mechanics and appointments
 
