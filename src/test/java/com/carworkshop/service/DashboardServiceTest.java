@@ -4,6 +4,7 @@ import com.carworkshop.model.Invoice;
 import com.carworkshop.model.RepairOrder;
 import com.carworkshop.model.enums.PaymentMethod;
 import com.carworkshop.repository.CustomerRepository;
+import com.carworkshop.security.AccessPolicy;
 import com.carworkshop.testdata.TestData;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,11 +32,12 @@ class DashboardServiceTest {
     @Mock SparePartService sparePartService;
     @Mock InvoiceService invoiceService;
     @Mock CustomerRepository customerRepository;
+    @Mock AccessPolicy accessPolicy;
 
     @Test
     void dashboardAddsUpWhatIsStillOwedAndListsLowStockAndActiveOrders() {
         DashboardService service = new DashboardService(repairOrderService, appointmentService, sparePartService,
-                invoiceService, customerRepository, TestData.fixedClock());
+                invoiceService, customerRepository, accessPolicy, TestData.fixedClock());
         RepairOrder first = TestData.repairOrder(1L, TestData.vehicle(TestData.customer()));
         RepairOrder second = TestData.repairOrder(2L, TestData.vehicle(2L, TestData.customer(), "5678DEF"));
         Invoice partlyPaid = TestData.invoice(1L, first, TestData.approvedQuote(1L, first, "200.00", "140.00"),

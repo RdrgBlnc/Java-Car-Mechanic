@@ -5,6 +5,7 @@ import com.carworkshop.model.Invoice;
 import com.carworkshop.model.RepairOrder;
 import com.carworkshop.model.SparePart;
 import com.carworkshop.repository.CustomerRepository;
+import com.carworkshop.security.AccessPolicy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,20 +51,23 @@ public class DashboardService {
     private final SparePartService sparePartService;
     private final InvoiceService invoiceService;
     private final CustomerRepository customerRepository;
+    private final AccessPolicy accessPolicy;
     private final Clock clock;
 
     public DashboardService(RepairOrderService repairOrderService, AppointmentService appointmentService,
                             SparePartService sparePartService, InvoiceService invoiceService,
-                            CustomerRepository customerRepository, Clock clock) {
+                            CustomerRepository customerRepository, AccessPolicy accessPolicy, Clock clock) {
         this.repairOrderService = repairOrderService;
         this.appointmentService = appointmentService;
         this.sparePartService = sparePartService;
         this.invoiceService = invoiceService;
         this.customerRepository = customerRepository;
+        this.accessPolicy = accessPolicy;
         this.clock = clock;
     }
 
     public DashboardView build() {
+        accessPolicy.requireCurrentUser();
         LocalDate today = LocalDate.now(clock);
         List<OrderRow> orders = repairOrderService.findOrders(null, null, null, null).stream()
                 .map(DashboardService::toRow).toList();

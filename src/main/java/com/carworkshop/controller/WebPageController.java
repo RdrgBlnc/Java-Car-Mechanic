@@ -20,6 +20,7 @@ import com.carworkshop.service.PartUsageService;
 import com.carworkshop.service.QuoteService;
 import com.carworkshop.service.RepairOrderService;
 import com.carworkshop.service.SparePartService;
+import com.carworkshop.security.AccessPolicy;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -36,8 +37,8 @@ import java.util.List;
 
 /**
  * The web pages (Thymeleaf), linked from the navigation bar of every page.
- * The pages only read; their forms post to {@link WebActionController}. Most pages can be read by anyone;
- * mechanic pay and the audit log need a FINANCE or ADMIN user signed in (the services check it).
+ * The pages only read; their forms post to {@link WebActionController}. Every page requires a signed-in
+ * user; mechanic pay and the audit log additionally need a FINANCE or ADMIN user signed in.
  */
 @Controller
 public class WebPageController {
@@ -53,13 +54,15 @@ public class WebPageController {
     private final SparePartService sparePartService;
     private final MechanicPayService mechanicPayService;
     private final AuditLogService auditLogService;
+    private final AccessPolicy accessPolicy;
     private final Clock clock;
 
     public WebPageController(CustomerService customerService, AppointmentService appointmentService,
                              MechanicService mechanicService, RepairOrderService repairOrderService,
                              PartUsageService partUsageService, CostService costService, QuoteService quoteService,
                              InvoiceService invoiceService, SparePartService sparePartService,
-                             MechanicPayService mechanicPayService, AuditLogService auditLogService, Clock clock) {
+                             MechanicPayService mechanicPayService, AuditLogService auditLogService,
+                             AccessPolicy accessPolicy, Clock clock) {
         this.customerService = customerService;
         this.appointmentService = appointmentService;
         this.mechanicService = mechanicService;
@@ -71,11 +74,13 @@ public class WebPageController {
         this.sparePartService = sparePartService;
         this.mechanicPayService = mechanicPayService;
         this.auditLogService = auditLogService;
+        this.accessPolicy = accessPolicy;
         this.clock = clock;
     }
 
     @GetMapping("/customers")
     public String customers(@RequestParam(required = false) String search, Model model) {
+        requireSignedIn();
         model.addAttribute("search", search);
         model.addAttribute("customers", customerService.searchCustomers(search));
         return "customers";
@@ -83,6 +88,7 @@ public class WebPageController {
 
     @GetMapping("/customers/{code}")
     public String customer(@PathVariable String code, Model model) {
+        requireSignedIn();
         Customer customer = customerService.getCustomer(code);
         model.addAttribute("customer", customer);
         model.addAttribute("appointments", appointmentService.getAppointmentsForCustomer(code));
@@ -93,6 +99,7 @@ public class WebPageController {
     @GetMapping("/appointments")
     public String appointments(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                @RequestParam(required = false) String mechanic, Model model) {
+        requireSignedIn();
         LocalDate day = date != null ? date : LocalDate.now(clock);
         model.addAttribute("date", day);
         model.addAttribute("previousDay", day.minusDays(1));
@@ -109,6 +116,7 @@ public class WebPageController {
 
     @GetMapping("/mechanics")
     public String mechanics(Model model) {
+        requireSignedIn();
         model.addAttribute("mechanics", mechanicService.listActiveMechanics(null));
         model.addAttribute("specialties", Specialty.values());
         return "mechanics";
@@ -117,6 +125,7 @@ public class WebPageController {
     /** Active orders by default; ?status=CLOSED etc. for one status. */
     @GetMapping("/repair-orders")
     public String repairOrders(@RequestParam(required = false) RepairOrderStatus status, Model model) {
+        requireSignedIn();
         model.addAttribute("status", status);
         model.addAttribute("statuses", RepairOrderStatus.values());
         model.addAttribute("orders", repairOrderService.findOrders(null, null, null, status));
@@ -126,6 +135,7 @@ public class WebPageController {
 
     @GetMapping("/repair-orders/{code}")
     public String repairOrder(@PathVariable String code, Model model) {
+        requireSignedIn();
         RepairOrder order = repairOrderService.getOrder(code);
         model.addAttribute("order", order);
         model.addAttribute("parts", partUsageService.listForOrder(code));
@@ -146,6 +156,7 @@ public class WebPageController {
     @GetMapping("/parts")
     public String parts(@RequestParam(required = false) String search,
                         @RequestParam(defaultValue = "false") boolean lowStock, Model model) {
+        requireSignedIn();
         model.addAttribute("search", search);
         model.addAttribute("lowStock", lowStock);
         model.addAttribute("parts", sparePartService.listParts(search, lowStock));
@@ -154,6 +165,7 @@ public class WebPageController {
 
     @GetMapping("/invoices")
     public String invoices(@RequestParam(defaultValue = "false") boolean outstanding, Model model) {
+        requireSignedIn();
         model.addAttribute("outstanding", outstanding);
         model.addAttribute("invoices", invoiceService.listInvoices(outstanding));
         return "invoices";
@@ -164,6 +176,7 @@ public class WebPageController {
     public String mechanicPay(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                               @RequestParam(required = false) String mechanic, Model model) {
+        requireSignedIn();
         model.addAttribute("statement", mechanicPayService.statement(from, to, mechanic));
         model.addAttribute("rule", PaymentRuleResponse.from(mechanicPayService.getCurrentRule()));
         model.addAttribute("ruleTypes", PaymentRuleType.values());
@@ -179,6 +192,7 @@ public class WebPageController {
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                         @RequestParam(required = false) String entityType, Model model) {
+        requireSignedIn();
         model.addAttribute("log", auditLogService.search(new AuditQuery(order, user, from, to, entityType, null, 100)));
         model.addAttribute("order", order);
         model.addAttribute("user", user);
@@ -194,6 +208,10 @@ public class WebPageController {
                 .filter(order.getStatus()::canTransitionTo)
                 .filter(status -> status != RepairOrderStatus.INVOICED && status != RepairOrderStatus.CLOSED)
                 .toList();
+    }
+
+    private void requireSignedIn() {
+        accessPolicy.requireCurrentUser();
     }
 
     /** Suggested start for a new appointment: the next full hour (today) or 09:00 (another day). */

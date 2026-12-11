@@ -101,12 +101,15 @@ X-User-Id: reception1
 
 ### 9. Day calendar for one mechanic
 GET http://localhost:8080/api/appointments?date=2027-01-15&mechanic=MEC-001
+X-User-Id: reception1
 
 ### 10. Search customers
 GET http://localhost:8080/api/customers?search=smith
+X-User-Id: reception1
 
 ### 11. Find a vehicle by plate (any format)
 GET http://localhost:8080/api/vehicles?plate=1234 ABC
+X-User-Id: reception1
 
 ### 12. Validation error -> 400 with fieldErrors
 POST http://localhost:8080/api/customers
@@ -121,6 +124,7 @@ Content-Type: application/json
 
 ### 13. Unknown customer -> 404
 GET http://localhost:8080/api/customers/CUS-9999
+X-User-Id: reception1
 
 ### 14. Lower mileage -> 400
 PUT http://localhost:8080/api/vehicles/VEH-0001

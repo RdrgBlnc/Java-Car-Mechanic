@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificationLog.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.model</a> &gt; <span class="el_source">NotificationLog.java</span></div><h1>NotificationLog.java</h1><pre class="source lang-java linenums">package com.carworkshop.model;
+
+import com.carworkshop.model.enums.NotificationType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+
+import java.time.LocalDateTime;
+
+import static com.carworkshop.model.DomainValidation.optionalText;
+import static com.carworkshop.model.DomainValidation.requireNonNull;
+import static com.carworkshop.model.DomainValidation.requireText;
+
+/**
+ * A notification that was sent (F4). The unique (type, referenceCode) pair guarantees
+ * the same reminder or &quot;car ready&quot; notice is never stored, and so never sent, twice.
+ */
+@Entity
+@Table(name = &quot;notification_log&quot;,
+        uniqueConstraints = @UniqueConstraint(name = &quot;uk_notification_type_reference&quot;,
+                columnNames = {&quot;notification_type&quot;, &quot;reference_code&quot;}))
+public class NotificationLog {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = &quot;notification_type&quot;, nullable = false, length = 30)
+    private NotificationType type;
+
+    @Column(name = &quot;reference_code&quot;, nullable = false, length = 60)
+    private String referenceCode;
+
+    @Column(length = 130)
+    private String recipientName;
+
+    @Column(length = 130)
+    private String contact;
+
+    @Column(length = 150)
+    private String subject;
+
+    @Column(nullable = false, length = 1000)
+    private String message;
+
+    @Column(nullable = false)
+    private LocalDateTime sentAt;
+
+    /** Required by JPA only. */
+<span class="fc" id="L57">    protected NotificationLog() {</span>
+<span class="fc" id="L58">    }</span>
+
+    public NotificationLog(NotificationType type, String referenceCode, String recipientName, String contact,
+<span class="fc" id="L61">                           String subject, String message, LocalDateTime sentAt) {</span>
+<span class="fc" id="L62">        this.type = requireNonNull(type, &quot;Notification type&quot;);</span>
+<span class="fc" id="L63">        this.referenceCode = requireText(referenceCode, &quot;Reference code&quot;);</span>
+<span class="fc" id="L64">        this.recipientName = optionalText(recipientName);</span>
+<span class="fc" id="L65">        this.contact = optionalText(contact);</span>
+<span class="fc" id="L66">        this.subject = optionalText(subject);</span>
+<span class="fc" id="L67">        this.message = requireText(message, &quot;Message&quot;);</span>
+<span class="fc" id="L68">        this.sentAt = requireNonNull(sentAt, &quot;Sent at&quot;);</span>
+<span class="fc" id="L69">    }</span>
+
+    public Long getId() {
+<span class="fc" id="L72">        return id;</span>
+    }
+
+    public NotificationType getType() {
+<span class="fc" id="L76">        return type;</span>
+    }
+
+    public String getReferenceCode() {
+<span class="fc" id="L80">        return referenceCode;</span>
+    }
+
+    public String getRecipientName() {
+<span class="fc" id="L84">        return recipientName;</span>
+    }
+
+    public String getContact() {
+<span class="fc" id="L88">        return contact;</span>
+    }
+
+    public String getSubject() {
+<span class="fc" id="L92">        return subject;</span>
+    }
+
+    public String getMessage() {
+<span class="fc" id="L96">        return message;</span>
+    }
+
+    public LocalDateTime getSentAt() {
+<span class="fc" id="L100">        return sentAt;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

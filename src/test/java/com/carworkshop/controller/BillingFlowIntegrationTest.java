@@ -121,7 +121,7 @@ class BillingFlowIntegrationTest {
         send("reception1", post("/api/quotes/" + quote + "/approve"), null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"));
-        mockMvc.perform(get("/api/parts/" + partCode))
+        mockMvc.perform(get("/api/parts/" + partCode).header(ApiHeaders.CURRENT_USER, "reception1"))
                 .andExpect(jsonPath("$.reservedQuantity").value(2))
                 .andExpect(jsonPath("$.availableQuantity").value(8));
 
@@ -137,7 +137,7 @@ class BillingFlowIntegrationTest {
                 .andExpect(status().isOk());
 
         // F6: actual = quote, no warning
-        mockMvc.perform(get("/api/repair-orders/" + order + "/costs"))
+        mockMvc.perform(get("/api/repair-orders/" + order + "/costs").header(ApiHeaders.CURRENT_USER, "reception1"))
                 .andExpect(jsonPath("$.actualTotal").value(115.0))
                 .andExpect(jsonPath("$.quotedTotal").value(115.0))
                 .andExpect(jsonPath("$.overQuote").value(false));
@@ -174,13 +174,13 @@ class BillingFlowIntegrationTest {
         send("finance1", post("/api/invoices/" + invoice + "/payments"), "{\"amount\": 15.00, \"method\": \"CASH\"}")
                 .andExpect(status().isCreated());
 
-        mockMvc.perform(get("/api/invoices/" + invoice))
+        mockMvc.perform(get("/api/invoices/" + invoice).header(ApiHeaders.CURRENT_USER, "reception1"))
                 .andExpect(jsonPath("$.status").value("PAID"))
                 .andExpect(jsonPath("$.outstandingAmount").value(0.0))
                 .andExpect(jsonPath("$.payments.length()").value(2));
-        mockMvc.perform(get("/api/repair-orders/" + order))
+        mockMvc.perform(get("/api/repair-orders/" + order).header(ApiHeaders.CURRENT_USER, "reception1"))
                 .andExpect(jsonPath("$.status").value("CLOSED"));
-        mockMvc.perform(get("/api/parts/" + partCode))
+        mockMvc.perform(get("/api/parts/" + partCode).header(ApiHeaders.CURRENT_USER, "reception1"))
                 .andExpect(jsonPath("$.stockQuantity").value(8))
                 .andExpect(jsonPath("$.reservedQuantity").value(0));
 

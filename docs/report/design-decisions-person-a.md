@@ -16,14 +16,19 @@ This is a temporary integration decision that keeps controllers usable before au
 
 **Update (final version).** The web pages add a sign-in page (`/login`): the chosen user is kept in the
 HTTP session and `HeaderUserContext` reads it when there is no header, so the web forms and the API use the
-same role checks. There are still no passwords; Spring Security is listed as future work in the report.
+same role checks. There are still no passwords; Spring Security with BCrypt is listed as future work in
+the report. The header is a demo stand-in, not authentication: anyone who knows a username can forge it.
+The dashboard and web pages require a signed-in session (a visitor who is not signed in is sent to
+`/login`), customer reads also check it in `CustomerService`, and `ApiSignInInterceptor` requires a known
+user on every `/api` call, so nothing can be read anonymously. What each role may do is still checked in
+the services.
 
 ## Role checks on customers, vehicles, mechanics and appointments
 
 At first, Person A's endpoints only recorded *who* made a change; they did not check *whether* that user
 was allowed to. Anyone, even without the header, could register customers or change a mechanic's hourly
 rate, which feeds labour costs and mechanic pay. The services now call `AccessPolicy.requireAnyRole(...)`
-(403 when the role is not allowed) before every change. Reading stays open to everybody.
+(403 when the role is not allowed) before every change. Reading needs a signed-in user (any role).
 
 | Action | Allowed roles |
 |---|---|
@@ -32,7 +37,7 @@ rate, which feeds labour costs and mechanic pay. The services now call `AccessPo
 | Change a mechanic's hourly rate | FINANCE, ADMIN |
 | Book, reschedule, confirm, cancel an appointment, mark it missed | RECEPTIONIST, ADMIN |
 | Mark an appointment completed | RECEPTIONIST, ADMIN, MECHANIC |
-| Read anything | everybody |
+| Read anything | any signed-in user |
 
 The checks are in the services, not the controllers, so they also hold when another service or a future
 UI calls them. Background code (reminders) only reads, so it is not affected.

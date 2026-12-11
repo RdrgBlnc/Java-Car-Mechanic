@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PaymentService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service</a> &gt; <span class="el_source">PaymentService.java</span></div><h1>PaymentService.java</h1><pre class="source lang-java linenums">package com.carworkshop.service;
+
+import com.carworkshop.dto.request.PaymentRequest;
+import com.carworkshop.model.AppUser;
+import com.carworkshop.model.BusinessCode;
+import com.carworkshop.model.Invoice;
+import com.carworkshop.model.Payment;
+import com.carworkshop.model.enums.PaymentStatus;
+import com.carworkshop.model.enums.RepairOrderStatus;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.repository.PaymentRepository;
+import com.carworkshop.security.AccessPolicy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * C4 payments: money received for an invoice. The amount rules (positive, no overpayment) are in
+ * {@link Invoice#registerPayment}. When the invoice is fully paid, the repair order is CLOSED.
+ * FINANCE, RECEPTIONIST (payment at pick-up) or ADMIN.
+ */
+@Service
+@Transactional
+public class PaymentService {
+
+    static final String ENTITY_TYPE = &quot;Payment&quot;;
+
+    private final PaymentRepository paymentRepository;
+    private final InvoiceService invoiceService;
+    private final RepairOrderService repairOrderService;
+    private final AccessPolicy accessPolicy;
+    private final AuditService auditService;
+    private final Clock clock;
+
+    public PaymentService(PaymentRepository paymentRepository, InvoiceService invoiceService,
+                          RepairOrderService repairOrderService, AccessPolicy accessPolicy,
+<span class="fc" id="L40">                          AuditService auditService, Clock clock) {</span>
+<span class="fc" id="L41">        this.paymentRepository = paymentRepository;</span>
+<span class="fc" id="L42">        this.invoiceService = invoiceService;</span>
+<span class="fc" id="L43">        this.repairOrderService = repairOrderService;</span>
+<span class="fc" id="L44">        this.accessPolicy = accessPolicy;</span>
+<span class="fc" id="L45">        this.auditService = auditService;</span>
+<span class="fc" id="L46">        this.clock = clock;</span>
+<span class="fc" id="L47">    }</span>
+
+    public Payment recordPayment(String invoiceCode, PaymentRequest request) {
+<span class="fc" id="L50">        AppUser user = accessPolicy.requireAnyRole(UserRole.FINANCE, UserRole.RECEPTIONIST, UserRole.ADMIN);</span>
+<span class="fc" id="L51">        Invoice invoice = invoiceService.getInvoice(invoiceCode);</span>
+<span class="fc" id="L52">        PaymentStatus before = invoice.getStatus();</span>
+
+<span class="fc" id="L54">        Payment payment = invoice.registerPayment(request.amount(), request.method(), request.reference(),</span>
+<span class="fc" id="L55">                LocalDateTime.now(clock), user.getUsername());</span>
+<span class="fc" id="L56">        Payment saved = paymentRepository.save(payment);</span>
+<span class="fc" id="L57">        saved.assignCode(BusinessCode.PAYMENT.format(saved.getId()));</span>
+<span class="fc" id="L58">        auditService.recordCreation(ENTITY_TYPE, saved.getCode(), user.getUsername());</span>
+<span class="pc bpc" id="L59" title="1 of 2 branches missed.">        if (before != invoice.getStatus()) {</span>
+<span class="fc" id="L60">            auditService.recordStatusChange(InvoiceService.ENTITY_TYPE, invoiceCode, before, invoice.getStatus(),</span>
+<span class="fc" id="L61">                    user.getUsername());</span>
+        }
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        if (invoice.isPaid()) {</span>
+<span class="fc" id="L64">            repairOrderService.transition(invoice.getRepairOrder(), RepairOrderStatus.CLOSED, user.getUsername());</span>
+        }
+<span class="fc" id="L66">        return saved;</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;Payment&gt; listPayments(String invoiceCode) {
+<span class="fc" id="L71">        Invoice invoice = invoiceService.getInvoice(invoiceCode);</span>
+<span class="fc" id="L72">        return paymentRepository.findByInvoice_IdOrderByIdAsc(invoice.getId());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

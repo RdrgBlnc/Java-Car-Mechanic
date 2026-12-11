@@ -8,6 +8,7 @@ subtitle: "CP2 Final Project – Team 10 – Final report"
 **Team 10:** Nicolas (Person A), Laura (Person B), Rodrigo (Person C), Iciar (Person D)\
 **Technology:** Java 21, Spring Boot 3.5, Maven, H2 (database file), Spring Data JPA, Thymeleaf, JUnit 5,
 Mockito, JaCoCo, springdoc (Swagger UI)\
+**Repository:** https://github.com/RdrgBlnc/Java-Car-Mechanic.git\
 **Submission:** `Team10_FinalProject.zip` (source in `src/`, documents in `docs/`, coverage in `docs/coverage/`)
 
 ## 1. Introduction
@@ -38,7 +39,9 @@ Full list: `docs/report/requirements.md`.
 | FINANCE | `finance1` | Invoices, payments, hourly rates, mechanic pay, audit log |
 | ADMIN | `admin1` | Everything; force-releases locks |
 
-Everybody can read; every change checks the role in the service layer (403 otherwise).
+Nothing can be read anonymously: every web page needs a signed-in user (otherwise the sign-in page) and
+every `/api` call a known `X-User-Id` (otherwise 403). Every change checks the role in the service layer
+(403 otherwise).
 
 | ID | Feature | Summary |
 |-----|--------------------|---------------------------------------------------------------------------|
@@ -162,19 +165,27 @@ Thymeleaf pages share one fragment for the logo, navigation, signed-in user and 
 
 | Page | What you can do | Who |
 |-------------------------|--------------------------------------------------|-------------------------|
-| `/login`, `/dashboard` | Sign in; today's appointments, active orders, low stock, money owed | everybody |
+| `/login`, `/dashboard` | Sign in; today's appointments, active orders, low stock, money owed | any signed-in user |
 | `/customers`, `/appointments` | Register customers and vehicles; book and manage appointments | receptionist, admin |
 | `/repair-orders` | Lock, status, jobs, mechanics, hours, parts, quotes, invoice, payments | per action |
 | `/parts` | Add parts, receive stock, low-stock filter | parts manager, admin |
-| `/invoices`, `/mechanics` | Invoices owed; register mechanics, change rates | everybody / finance, admin |
+| `/invoices`, `/mechanics` | Invoices owed; register mechanics, change rates | any signed-in user / finance, admin |
 | `/mechanic-pay`, `/audit` | Pay worksheet and rule; audit log | finance, admin |
 
 ## 12. Testing summary
 
-**46 test classes, 289 test methods**, run with `mvnw clean test`. Tests follow Arrange / Act / Assert,
+**48 test classes, 295 test methods (327 test runs, counting each case of the parameterized tests)**,
+run with `mvnw clean test`. Tests follow Arrange / Act / Assert,
 name the behaviour (`calculateForOrder_rejectsOrderThatIsCompletedButNotInvoiced`) and use
 `assertThrows`. Unit tests use Mockito; integration tests (bonus) start the whole app with MockMvc and
-H2. JaCoCo report: `docs/coverage/` (target ≥ 70% on `service`).
+H2. JaCoCo report: `docs/coverage/index.html`.
+
+| Check | Result |
+|---------------------------------------------|---------------------------------------------------|
+| `mvnw clean package` on a fresh clone (11 Dec 2026, macOS, Java 21.0.13) | Build succeeded: 327 tests run, 0 failures, 0 errors, 0 skipped |
+| JaCoCo line coverage, `service` package (target ≥ 70%) | **93.8%** (82.9% of branches); `service.pricing` 100%, `service.notification` 94.2% |
+| JaCoCo line coverage, whole project | 91.3% (77.4% of branches) |
+| JAR copied to another folder and started with `java -jar` | Started in about 2 s with the demo data; without a user, pages go to the sign-in page and `/api` answers 403; signed in, pages, REST API and Swagger UI answered |
 
 | Area | Tests | Edge / error cases |
 |------------------|----------------------------------------|------------------------------------------|
@@ -182,13 +193,14 @@ H2. JaCoCo report: `docs/coverage/` (target ≥ 70% on `service`).
 | Pay rules | `PercentageRuleTest`, `MechanicPayServiceTest` | negative, > 100%, not invoiced, split rounding |
 | Appointments | `AppointmentServiceTest` | overlap, touching slots, cancelled ignored |
 | Record locking | `RecordLockServiceTest`, `RecordLockConcurrencyTest` | other holder, expired; 8 users at once → one wins |
-| Roles | `AccessPolicyTest`, `RepairOrderServiceTest` | engine mechanic on a bodywork job → 403 |
+| Roles and sign-in | `AccessPolicyTest`, `RepairOrderServiceTest`, `ApiSignInIntegrationTest`, `ApiSignInInterceptorTest` | engine mechanic on a bodywork job → 403; every `/api` read without a user → 403 |
 | Validation | `RequestValidationTest`, `GlobalExceptionHandlerTest` | 400 with `fieldErrors` |
-| Web | `WebPagesTest`, `WebFormsFlowTest` | full order through the forms; wrong role; unknown code |
+| Web | `WebPagesTest`, `WebFormsFlowTest` | full order through the forms; not signed in → sign-in page; wrong role; unknown code |
 
 ## 13. Known limitations and future work
 
-- **No passwords.** Sign-in and the `X-User-Id` header trust the user; next step is Spring Security.
+- **No passwords.** Sign-in and the `X-User-Id` header trust the user: anyone who knows a username can act
+  as that user. Next step: Spring Security with BCrypt-hashed passwords.
 - **Locks** stay up to 15 minutes if a browser is closed without "Finish editing".
 - **Mechanic pay** is calculated, not stored, with one rule for all mechanics. **No VAT.**
 - **H2 file database:** one app instance, no backups, `ddl-auto=update` instead of migrations.

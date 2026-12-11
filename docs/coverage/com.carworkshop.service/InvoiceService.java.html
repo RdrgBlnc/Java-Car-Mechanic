@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>InvoiceService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service</a> &gt; <span class="el_source">InvoiceService.java</span></div><h1>InvoiceService.java</h1><pre class="source lang-java linenums">package com.carworkshop.service;
+
+import com.carworkshop.exception.DuplicateResourceException;
+import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.exception.InvalidStatusTransitionException;
+import com.carworkshop.exception.InvoiceNotFoundException;
+import com.carworkshop.exception.QuoteExceededException;
+import com.carworkshop.model.AppUser;
+import com.carworkshop.model.BusinessCode;
+import com.carworkshop.model.Invoice;
+import com.carworkshop.model.PartUsage;
+import com.carworkshop.model.Quote;
+import com.carworkshop.model.RepairOrder;
+import com.carworkshop.model.enums.AuditAction;
+import com.carworkshop.model.enums.PaymentStatus;
+import com.carworkshop.model.enums.QuoteStatus;
+import com.carworkshop.model.enums.RepairOrderStatus;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.repository.InvoiceRepository;
+import com.carworkshop.repository.PartUsageRepository;
+import com.carworkshop.repository.QuoteRepository;
+import com.carworkshop.security.AccessPolicy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * C4 invoices: the bill for a COMPLETED repair order, with the ACTUAL costs.
+ *
+ * Rules:
+ * &lt;ul&gt;
+ *   &lt;li&gt;Only FINANCE or ADMIN can issue an invoice; reading: any signed-in user.&lt;/li&gt;
+ *   &lt;li&gt;The order must be COMPLETED, have an APPROVED quote, and no invoice yet (one invoice per order).&lt;/li&gt;
+ *   &lt;li&gt;If the actual cost is above the approved quote, the invoice is refused ({@link QuoteExceededException},
+ *       422) unless the request says the customer accepted the difference ({@code acceptOverQuote}); that
+ *       acceptance is audited.&lt;/li&gt;
+ *   &lt;li&gt;Issuing the invoice moves the order to INVOICED (through {@link RepairOrderService#transition},
+ *       which does not need the order lock).&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+@Service
+@Transactional
+public class InvoiceService {
+
+    static final String ENTITY_TYPE = &quot;Invoice&quot;;
+
+    private final InvoiceRepository invoiceRepository;
+    private final QuoteRepository quoteRepository;
+    private final PartUsageRepository partUsageRepository;
+    private final RepairOrderService repairOrderService;
+    private final CostCalculator calculator;
+    private final AccessPolicy accessPolicy;
+    private final AuditService auditService;
+    private final Clock clock;
+
+    public InvoiceService(InvoiceRepository invoiceRepository, QuoteRepository quoteRepository,
+                          PartUsageRepository partUsageRepository, RepairOrderService repairOrderService,
+                          CostCalculator calculator, AccessPolicy accessPolicy, AuditService auditService,
+<span class="fc" id="L65">                          Clock clock) {</span>
+<span class="fc" id="L66">        this.invoiceRepository = invoiceRepository;</span>
+<span class="fc" id="L67">        this.quoteRepository = quoteRepository;</span>
+<span class="fc" id="L68">        this.partUsageRepository = partUsageRepository;</span>
+<span class="fc" id="L69">        this.repairOrderService = repairOrderService;</span>
+<span class="fc" id="L70">        this.calculator = calculator;</span>
+<span class="fc" id="L71">        this.accessPolicy = accessPolicy;</span>
+<span class="fc" id="L72">        this.auditService = auditService;</span>
+<span class="fc" id="L73">        this.clock = clock;</span>
+<span class="fc" id="L74">    }</span>
+
+    public Invoice createInvoice(String orderCode, boolean acceptOverQuote) {
+<span class="fc" id="L77">        AppUser user = accessPolicy.requireAnyRole(UserRole.FINANCE, UserRole.ADMIN);</span>
+<span class="fc" id="L78">        RepairOrder order = repairOrderService.getOrder(orderCode);</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (order.getStatus() != RepairOrderStatus.COMPLETED) {</span>
+<span class="fc" id="L80">            throw new InvalidStatusTransitionException(&quot;Repair order &quot; + orderCode + &quot; is &quot; + order.getStatus()</span>
+                    + &quot;: only COMPLETED orders can be invoiced&quot;);
+        }
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        if (invoiceRepository.existsByRepairOrder_Id(order.getId())) {</span>
+<span class="fc" id="L84">            throw new DuplicateResourceException(&quot;Invoice&quot;, &quot;repair order&quot;, orderCode);</span>
+        }
+<span class="fc" id="L86">        Quote quote = quoteRepository.findFirstByRepairOrder_IdAndStatus(order.getId(), QuoteStatus.APPROVED)</span>
+<span class="fc" id="L87">                .orElseThrow(() -&gt; new InvalidRequestException(&quot;Repair order &quot; + orderCode</span>
+                        + &quot; has no approved quote: the customer must approve a quote before it is invoiced&quot;));
+
+<span class="fc" id="L90">        List&lt;PartUsage&gt; usages = partUsageRepository.findByJob_RepairOrder_IdOrderByIdAsc(order.getId());</span>
+<span class="fc" id="L91">        BigDecimal labour = calculator.actualLabour(order);</span>
+<span class="fc" id="L92">        BigDecimal parts = calculator.actualParts(usages);</span>
+<span class="fc" id="L93">        BigDecimal actual = labour.add(parts);</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">        boolean overQuote = actual.compareTo(quote.getTotalAmount()) &gt; 0;</span>
+<span class="fc bfc" id="L95" title="All 4 branches covered.">        if (overQuote &amp;&amp; !acceptOverQuote) {</span>
+<span class="fc" id="L96">            throw new QuoteExceededException(orderCode, quote.getTotalAmount(), actual);</span>
+        }
+
+<span class="fc" id="L99">        Invoice invoice = new Invoice(order, quote, labour, parts, overQuote, now(), user.getUsername());</span>
+<span class="fc" id="L100">        Invoice saved = invoiceRepository.save(invoice);</span>
+<span class="fc" id="L101">        saved.assignCode(BusinessCode.INVOICE.format(saved.getId()));</span>
+<span class="fc" id="L102">        auditService.recordCreation(ENTITY_TYPE, saved.getCode(), user.getUsername());</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (overQuote) {</span>
+<span class="fc" id="L104">            auditService.record(ENTITY_TYPE, saved.getCode(), AuditAction.APPROVED, &quot;overQuote&quot;,</span>
+<span class="fc" id="L105">                    quote.getTotalAmount(), actual, user.getUsername());</span>
+        }
+<span class="fc" id="L107">        repairOrderService.transition(order, RepairOrderStatus.INVOICED, user.getUsername());</span>
+<span class="fc" id="L108">        return saved;</span>
+    }
+
+    @Transactional(readOnly = true)
+    public Invoice getInvoice(String code) {
+<span class="pc" id="L113">        return invoiceRepository.findByCode(code).orElseThrow(() -&gt; new InvoiceNotFoundException(code));</span>
+    }
+
+    @Transactional(readOnly = true)
+    public Invoice getInvoiceForOrder(String orderCode) {
+<span class="fc" id="L118">        RepairOrder order = repairOrderService.getOrder(orderCode);</span>
+<span class="fc" id="L119">        return invoiceRepository.findByRepairOrder_Id(order.getId())</span>
+<span class="pc" id="L120">                .orElseThrow(() -&gt; new InvoiceNotFoundException(&quot;for repair order &quot; + orderCode));</span>
+    }
+
+    /** The order's invoice, if it has one (for pages that show &quot;not invoiced yet&quot;). */
+    @Transactional(readOnly = true)
+    public Optional&lt;Invoice&gt; findInvoiceForOrder(RepairOrder order) {
+<span class="fc" id="L126">        return invoiceRepository.findByRepairOrder_Id(order.getId());</span>
+    }
+
+    /** All invoices, newest first; or only the ones still (partly) unpaid, oldest first. */
+    @Transactional(readOnly = true)
+    public List&lt;Invoice&gt; listInvoices(boolean outstandingOnly) {
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        if (outstandingOnly) {</span>
+<span class="fc" id="L133">            return invoiceRepository.findByStatusInOrderByIssuedAtAsc(</span>
+<span class="fc" id="L134">                    EnumSet.of(PaymentStatus.PENDING, PaymentStatus.PARTIALLY_PAID));</span>
+        }
+<span class="fc" id="L136">        return invoiceRepository.findAllByOrderByIssuedAtDesc();</span>
+    }
+
+    private LocalDateTime now() {
+<span class="fc" id="L140">        return LocalDateTime.now(clock);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

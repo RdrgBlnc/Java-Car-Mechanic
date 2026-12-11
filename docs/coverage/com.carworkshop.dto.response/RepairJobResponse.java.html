@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RepairJobResponse.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.dto.response</a> &gt; <span class="el_source">RepairJobResponse.java</span></div><h1>RepairJobResponse.java</h1><pre class="source lang-java linenums">package com.carworkshop.dto.response;
+
+import com.carworkshop.model.BodyworkJob;
+import com.carworkshop.model.ElectricalJob;
+import com.carworkshop.model.EngineJob;
+import com.carworkshop.model.RepairJob;
+import com.carworkshop.model.enums.Specialty;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+/** A job and its mechanics. Type-specific fields are left out of the JSON when they do not apply. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L15">public record RepairJobResponse(</span>
+        Long id,
+        Specialty type,
+        String typeLabel,
+        String description,
+        BigDecimal estimatedHours,
+        BigDecimal loggedHours,
+        boolean completed,
+        List&lt;MechanicSummary&gt; mechanics,
+        String component,
+        String bodyArea,
+        Boolean paintRequired,
+        String electricalSystem,
+        String faultCode
+) {
+
+<span class="fc" id="L31">    public record MechanicSummary(String code, String name, BigDecimal hours) {</span>
+    }
+
+    public static RepairJobResponse from(RepairJob job) {
+<span class="fc" id="L35">        List&lt;MechanicSummary&gt; mechanics = job.getMechanics().stream()</span>
+<span class="fc" id="L36">                .map(m -&gt; new MechanicSummary(m.getCode(), m.getFullName(), job.getHoursOf(m)))</span>
+<span class="fc" id="L37">                .toList();</span>
+<span class="fc" id="L38">        String component = null;</span>
+<span class="fc" id="L39">        String bodyArea = null;</span>
+<span class="fc" id="L40">        Boolean paintRequired = null;</span>
+<span class="fc" id="L41">        String electricalSystem = null;</span>
+<span class="fc" id="L42">        String faultCode = null;</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (job instanceof EngineJob engine) {</span>
+<span class="fc" id="L44">            component = engine.getComponent();</span>
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">        } else if (job instanceof BodyworkJob bodywork) {</span>
+<span class="fc" id="L46">            bodyArea = bodywork.getBodyArea();</span>
+<span class="fc" id="L47">            paintRequired = bodywork.isPaintRequired();</span>
+<span class="nc bnc" id="L48" title="All 2 branches missed.">        } else if (job instanceof ElectricalJob electrical) {</span>
+<span class="nc" id="L49">            electricalSystem = electrical.getElectricalSystem();</span>
+<span class="nc" id="L50">            faultCode = electrical.getFaultCode();</span>
+        }
+<span class="fc" id="L52">        return new RepairJobResponse(job.getId(), job.getRequiredSpecialty(), job.getJobType(),</span>
+<span class="fc" id="L53">                job.getDescription(), job.getEstimatedHours(), job.getTotalHours(), job.isCompleted(),</span>
+                mechanics, component, bodyArea, paintRequired, electricalSystem, faultCode);
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

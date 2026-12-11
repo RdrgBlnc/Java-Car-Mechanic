@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WorkLog.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.model</a> &gt; <span class="el_source">WorkLog.java</span></div><h1>WorkLog.java</h1><pre class="source lang-java linenums">package com.carworkshop.model;
+
+import com.carworkshop.exception.InvalidRequestException;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+import static com.carworkshop.model.DomainValidation.optionalText;
+import static com.carworkshop.model.DomainValidation.requireNonNull;
+import static com.carworkshop.model.DomainValidation.requireText;
+
+/**
+ * Hours a mechanic worked on a job on a given day.
+ * Actual labour cost (F6) = hours x the mechanic's hourly rate; mechanic pay (F7) is split by these hours.
+ * Work logs are never edited: a mistake is fixed by the service with a correcting entry or by deleting it.
+ */
+@Entity
+@Table(name = &quot;work_logs&quot;)
+public class WorkLog {
+
+    /** One entry cannot exceed one working day. */
+<span class="fc" id="L33">    public static final BigDecimal MAX_HOURS_PER_ENTRY = new BigDecimal(&quot;12.00&quot;);</span>
+<span class="fc" id="L34">    public static final BigDecimal MAX_ESTIMATED_HOURS = new BigDecimal(&quot;200.00&quot;);</span>
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;repair_job_id&quot;, nullable = false)
+    private RepairJob job;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;mechanic_id&quot;, nullable = false)
+    private Mechanic mechanic;
+
+    @Column(nullable = false, precision = 5, scale = 2)
+    private BigDecimal hours;
+
+    @Column(nullable = false)
+    private LocalDate workDate;
+
+    @Column(length = 300)
+    private String notes;
+
+    @Column(nullable = false)
+    private LocalDateTime loggedAt;
+
+    /** Username of whoever entered the hours (the mechanic or a supervisor). */
+    @Column(nullable = false, length = 40)
+    private String loggedBy;
+
+    /** Required by JPA only. */
+<span class="fc" id="L65">    protected WorkLog() {</span>
+<span class="fc" id="L66">    }</span>
+
+    /** Created through RepairJob.logWork, which checks the business rules. */
+    WorkLog(RepairJob job, Mechanic mechanic, BigDecimal hours, LocalDate workDate, String notes,
+<span class="fc" id="L70">            LocalDateTime loggedAt, String loggedBy) {</span>
+<span class="fc" id="L71">        this.job = requireNonNull(job, &quot;Job&quot;);</span>
+<span class="fc" id="L72">        this.mechanic = requireNonNull(mechanic, &quot;Mechanic&quot;);</span>
+<span class="fc" id="L73">        this.hours = validateHours(hours, &quot;Hours&quot;, MAX_HOURS_PER_ENTRY);</span>
+<span class="fc" id="L74">        this.loggedAt = requireNonNull(loggedAt, &quot;Logging time&quot;);</span>
+<span class="fc" id="L75">        this.workDate = requireNonNull(workDate, &quot;Work date&quot;);</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        if (workDate.isAfter(loggedAt.toLocalDate())) {</span>
+<span class="fc" id="L77">            throw new InvalidRequestException(&quot;Hours cannot be logged for a future date (&quot; + workDate + &quot;)&quot;);</span>
+        }
+<span class="fc" id="L79">        this.notes = optionalText(notes);</span>
+<span class="fc" id="L80">        this.loggedBy = requireText(loggedBy, &quot;Logged by&quot;);</span>
+<span class="fc" id="L81">    }</span>
+
+    /** Hours must be greater than zero, at most {@code max}, rounded to 2 decimals. */
+    public static BigDecimal validateHours(BigDecimal value, String fieldName, BigDecimal max) {
+<span class="fc" id="L85">        requireNonNull(value, fieldName);</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        if (value.signum() &lt;= 0) {</span>
+<span class="fc" id="L87">            throw new InvalidRequestException(fieldName + &quot; must be greater than zero&quot;);</span>
+        }
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (value.compareTo(max) &gt; 0) {</span>
+<span class="fc" id="L90">            throw new InvalidRequestException(fieldName + &quot; cannot be more than &quot; + max);</span>
+        }
+<span class="fc" id="L92">        return value.setScale(2, RoundingMode.HALF_UP);</span>
+    }
+
+    /** Labour cost of this entry at the mechanic's current rate. */
+    public BigDecimal getLabourCost() {
+<span class="fc" id="L97">        return hours.multiply(mechanic.getHourlyRate()).setScale(2, RoundingMode.HALF_UP);</span>
+    }
+
+    public Long getId() {
+<span class="fc" id="L101">        return id;</span>
+    }
+
+    public RepairJob getJob() {
+<span class="fc" id="L105">        return job;</span>
+    }
+
+    public Mechanic getMechanic() {
+<span class="fc" id="L109">        return mechanic;</span>
+    }
+
+    public BigDecimal getHours() {
+<span class="fc" id="L113">        return hours;</span>
+    }
+
+    public LocalDate getWorkDate() {
+<span class="fc" id="L117">        return workDate;</span>
+    }
+
+    public String getNotes() {
+<span class="fc" id="L121">        return notes;</span>
+    }
+
+    public LocalDateTime getLoggedAt() {
+<span class="fc" id="L125">        return loggedAt;</span>
+    }
+
+    public String getLoggedBy() {
+<span class="fc" id="L129">        return loggedBy;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

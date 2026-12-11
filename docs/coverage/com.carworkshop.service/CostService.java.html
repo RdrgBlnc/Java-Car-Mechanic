@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CostService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service</a> &gt; <span class="el_source">CostService.java</span></div><h1>CostService.java</h1><pre class="source lang-java linenums">package com.carworkshop.service;
+
+import com.carworkshop.dto.response.CostSummaryResponse;
+import com.carworkshop.model.Invoice;
+import com.carworkshop.model.PartUsage;
+import com.carworkshop.model.Quote;
+import com.carworkshop.model.RepairOrder;
+import com.carworkshop.model.enums.QuoteStatus;
+import com.carworkshop.repository.InvoiceRepository;
+import com.carworkshop.repository.PartUsageRepository;
+import com.carworkshop.repository.QuoteRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * F6 estimate vs actual for one repair order (read-only). Any signed-in user may read it.
+ * The calculations themselves are in {@link CostCalculator}.
+ */
+@Service
+@Transactional(readOnly = true)
+public class CostService {
+
+<span class="fc" id="L29">    private static final Logger log = LoggerFactory.getLogger(CostService.class);</span>
+
+    private final RepairOrderService repairOrderService;
+    private final PartUsageRepository partUsageRepository;
+    private final QuoteRepository quoteRepository;
+    private final InvoiceRepository invoiceRepository;
+    private final CostCalculator calculator;
+
+    public CostService(RepairOrderService repairOrderService, PartUsageRepository partUsageRepository,
+                       QuoteRepository quoteRepository, InvoiceRepository invoiceRepository,
+<span class="fc" id="L39">                       CostCalculator calculator) {</span>
+<span class="fc" id="L40">        this.repairOrderService = repairOrderService;</span>
+<span class="fc" id="L41">        this.partUsageRepository = partUsageRepository;</span>
+<span class="fc" id="L42">        this.quoteRepository = quoteRepository;</span>
+<span class="fc" id="L43">        this.invoiceRepository = invoiceRepository;</span>
+<span class="fc" id="L44">        this.calculator = calculator;</span>
+<span class="fc" id="L45">    }</span>
+
+    public CostSummaryResponse summarize(String orderCode) {
+<span class="fc" id="L48">        return summarize(repairOrderService.getOrder(orderCode));</span>
+    }
+
+    public CostSummaryResponse summarize(RepairOrder order) {
+<span class="fc" id="L52">        List&lt;PartUsage&gt; usages = partUsageRepository.findByJob_RepairOrder_IdOrderByIdAsc(order.getId());</span>
+<span class="fc" id="L53">        Optional&lt;Quote&gt; approved = approvedQuote(order);</span>
+<span class="fc" id="L54">        Optional&lt;Invoice&gt; invoice = invoiceRepository.findByRepairOrder_Id(order.getId());</span>
+
+<span class="fc" id="L56">        BigDecimal estimatedLabour = calculator.estimatedLabour(order);</span>
+<span class="fc" id="L57">        BigDecimal estimatedParts = calculator.estimatedParts(usages);</span>
+<span class="fc" id="L58">        BigDecimal actualLabour = calculator.actualLabour(order);</span>
+<span class="fc" id="L59">        BigDecimal actualParts = calculator.actualParts(usages);</span>
+<span class="fc" id="L60">        BigDecimal actualTotal = actualLabour.add(actualParts);</span>
+
+<span class="fc" id="L62">        BigDecimal quoted = approved.map(Quote::getTotalAmount).orElse(null);</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        BigDecimal difference = quoted == null ? null : actualTotal.subtract(quoted);</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        BigDecimal remaining = quoted == null ? null : quoted.subtract(actualTotal);</span>
+<span class="fc bfc" id="L65" title="All 4 branches covered.">        boolean overQuote = difference != null &amp;&amp; difference.signum() &gt; 0;</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">        String warning = quoted == null</span>
+<span class="fc" id="L67">                ? &quot;No approved quote yet: there is no budget to compare the costs with&quot;</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">                : (overQuote ? overQuoteMessage(order.getCode(), quoted, actualTotal) : null);</span>
+
+<span class="fc" id="L70">        return new CostSummaryResponse(order.getCode(), order.getStatus(),</span>
+<span class="fc" id="L71">                estimatedLabour, estimatedParts, estimatedLabour.add(estimatedParts),</span>
+<span class="fc" id="L72">                approved.map(Quote::getCode).orElse(null), quoted,</span>
+                actualLabour, actualParts, actualTotal, difference, remaining, overQuote, warning,
+<span class="fc" id="L74">                invoice.map(Invoice::getCode).orElse(null),</span>
+<span class="fc" id="L75">                invoice.map(Invoice::getTotalAmount).orElse(null),</span>
+<span class="fc" id="L76">                invoice.map(Invoice::getPaidAmount).orElse(null),</span>
+<span class="fc" id="L77">                invoice.map(Invoice::getOutstandingAmount).orElse(null));</span>
+    }
+
+    /** The warning to show after a change, when the actual cost is now above the approved quote. */
+    public Optional&lt;String&gt; overQuoteWarning(RepairOrder order) {
+<span class="fc" id="L82">        Optional&lt;Quote&gt; approved = approvedQuote(order);</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        if (approved.isEmpty()) {</span>
+<span class="fc" id="L84">            return Optional.empty();</span>
+        }
+<span class="fc" id="L86">        List&lt;PartUsage&gt; usages = partUsageRepository.findByJob_RepairOrder_IdOrderByIdAsc(order.getId());</span>
+<span class="fc" id="L87">        BigDecimal actual = calculator.actualTotal(order, usages);</span>
+<span class="fc" id="L88">        BigDecimal quoted = approved.get().getTotalAmount();</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        if (actual.compareTo(quoted) &lt;= 0) {</span>
+<span class="fc" id="L90">            return Optional.empty();</span>
+        }
+<span class="nc" id="L92">        String message = overQuoteMessage(order.getCode(), quoted, actual);</span>
+<span class="nc" id="L93">        log.warn(message);</span>
+<span class="nc" id="L94">        return Optional.of(message);</span>
+    }
+
+    static String overQuoteMessage(String orderCode, BigDecimal quoted, BigDecimal actual) {
+<span class="fc" id="L98">        return &quot;Repair order &quot; + orderCode + &quot;: actual cost &quot; + actual.toPlainString()</span>
+<span class="fc" id="L99">                + &quot; EUR is above the approved quote of &quot; + quoted.toPlainString() + &quot; EUR by &quot;</span>
+<span class="fc" id="L100">                + actual.subtract(quoted).toPlainString() + &quot; EUR. The customer must accept the difference&quot;</span>
+                + &quot; before the invoice is issued.&quot;;
+    }
+
+    private Optional&lt;Quote&gt; approvedQuote(RepairOrder order) {
+<span class="fc" id="L105">        return quoteRepository.findFirstByRepairOrder_IdAndStatus(order.getId(), QuoteStatus.APPROVED);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

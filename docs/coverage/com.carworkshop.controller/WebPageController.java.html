@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WebPageController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.controller</a> &gt; <span class="el_source">WebPageController.java</span></div><h1>WebPageController.java</h1><pre class="source lang-java linenums">package com.carworkshop.controller;
+
+import com.carworkshop.dto.response.PaymentRuleResponse;
+import com.carworkshop.model.Customer;
+import com.carworkshop.model.RepairOrder;
+import com.carworkshop.model.enums.AppointmentType;
+import com.carworkshop.model.enums.PaymentMethod;
+import com.carworkshop.model.enums.PaymentRuleType;
+import com.carworkshop.model.enums.RepairOrderStatus;
+import com.carworkshop.model.enums.Specialty;
+import com.carworkshop.service.AppointmentService;
+import com.carworkshop.service.AuditLogService;
+import com.carworkshop.service.AuditLogService.AuditQuery;
+import com.carworkshop.service.CostService;
+import com.carworkshop.service.CustomerService;
+import com.carworkshop.service.InvoiceService;
+import com.carworkshop.service.MechanicPayService;
+import com.carworkshop.service.MechanicService;
+import com.carworkshop.service.PartUsageService;
+import com.carworkshop.service.QuoteService;
+import com.carworkshop.service.RepairOrderService;
+import com.carworkshop.service.SparePartService;
+import com.carworkshop.security.AccessPolicy;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * The web pages (Thymeleaf), linked from the navigation bar of every page.
+ * The pages only read; their forms post to {@link WebActionController}. Every page requires a signed-in
+ * user; mechanic pay and the audit log additionally need a FINANCE or ADMIN user signed in.
+ */
+@Controller
+public class WebPageController {
+
+    private final CustomerService customerService;
+    private final AppointmentService appointmentService;
+    private final MechanicService mechanicService;
+    private final RepairOrderService repairOrderService;
+    private final PartUsageService partUsageService;
+    private final CostService costService;
+    private final QuoteService quoteService;
+    private final InvoiceService invoiceService;
+    private final SparePartService sparePartService;
+    private final MechanicPayService mechanicPayService;
+    private final AuditLogService auditLogService;
+    private final AccessPolicy accessPolicy;
+    private final Clock clock;
+
+    public WebPageController(CustomerService customerService, AppointmentService appointmentService,
+                             MechanicService mechanicService, RepairOrderService repairOrderService,
+                             PartUsageService partUsageService, CostService costService, QuoteService quoteService,
+                             InvoiceService invoiceService, SparePartService sparePartService,
+                             MechanicPayService mechanicPayService, AuditLogService auditLogService,
+<span class="fc" id="L65">                             AccessPolicy accessPolicy, Clock clock) {</span>
+<span class="fc" id="L66">        this.customerService = customerService;</span>
+<span class="fc" id="L67">        this.appointmentService = appointmentService;</span>
+<span class="fc" id="L68">        this.mechanicService = mechanicService;</span>
+<span class="fc" id="L69">        this.repairOrderService = repairOrderService;</span>
+<span class="fc" id="L70">        this.partUsageService = partUsageService;</span>
+<span class="fc" id="L71">        this.costService = costService;</span>
+<span class="fc" id="L72">        this.quoteService = quoteService;</span>
+<span class="fc" id="L73">        this.invoiceService = invoiceService;</span>
+<span class="fc" id="L74">        this.sparePartService = sparePartService;</span>
+<span class="fc" id="L75">        this.mechanicPayService = mechanicPayService;</span>
+<span class="fc" id="L76">        this.auditLogService = auditLogService;</span>
+<span class="fc" id="L77">        this.accessPolicy = accessPolicy;</span>
+<span class="fc" id="L78">        this.clock = clock;</span>
+<span class="fc" id="L79">    }</span>
+
+    @GetMapping(&quot;/customers&quot;)
+    public String customers(@RequestParam(required = false) String search, Model model) {
+<span class="fc" id="L83">        requireSignedIn();</span>
+<span class="fc" id="L84">        model.addAttribute(&quot;search&quot;, search);</span>
+<span class="fc" id="L85">        model.addAttribute(&quot;customers&quot;, customerService.searchCustomers(search));</span>
+<span class="fc" id="L86">        return &quot;customers&quot;;</span>
+    }
+
+    @GetMapping(&quot;/customers/{code}&quot;)
+    public String customer(@PathVariable String code, Model model) {
+<span class="fc" id="L91">        requireSignedIn();</span>
+<span class="fc" id="L92">        Customer customer = customerService.getCustomer(code);</span>
+<span class="fc" id="L93">        model.addAttribute(&quot;customer&quot;, customer);</span>
+<span class="fc" id="L94">        model.addAttribute(&quot;appointments&quot;, appointmentService.getAppointmentsForCustomer(code));</span>
+<span class="fc" id="L95">        model.addAttribute(&quot;orders&quot;, repairOrderService.findOrders(null, code, null, null));</span>
+<span class="fc" id="L96">        return &quot;customer&quot;;</span>
+    }
+
+    @GetMapping(&quot;/appointments&quot;)
+    public String appointments(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                               @RequestParam(required = false) String mechanic, Model model) {
+<span class="fc" id="L102">        requireSignedIn();</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        LocalDate day = date != null ? date : LocalDate.now(clock);</span>
+<span class="fc" id="L104">        model.addAttribute(&quot;date&quot;, day);</span>
+<span class="fc" id="L105">        model.addAttribute(&quot;previousDay&quot;, day.minusDays(1));</span>
+<span class="fc" id="L106">        model.addAttribute(&quot;nextDay&quot;, day.plusDays(1));</span>
+<span class="fc" id="L107">        model.addAttribute(&quot;mechanic&quot;, mechanic);</span>
+<span class="fc" id="L108">        model.addAttribute(&quot;mechanics&quot;, mechanicService.listActiveMechanics(null));</span>
+<span class="fc" id="L109">        model.addAttribute(&quot;appointments&quot;, appointmentService.getAppointmentsForDay(day, mechanic));</span>
+        // Booking form
+<span class="fc" id="L111">        model.addAttribute(&quot;customers&quot;, customerService.searchCustomers(null));</span>
+<span class="fc" id="L112">        model.addAttribute(&quot;types&quot;, AppointmentType.values());</span>
+<span class="fc" id="L113">        model.addAttribute(&quot;defaultStart&quot;, nextFullHour(day));</span>
+<span class="fc" id="L114">        return &quot;appointments&quot;;</span>
+    }
+
+    @GetMapping(&quot;/mechanics&quot;)
+    public String mechanics(Model model) {
+<span class="fc" id="L119">        requireSignedIn();</span>
+<span class="fc" id="L120">        model.addAttribute(&quot;mechanics&quot;, mechanicService.listActiveMechanics(null));</span>
+<span class="fc" id="L121">        model.addAttribute(&quot;specialties&quot;, Specialty.values());</span>
+<span class="fc" id="L122">        return &quot;mechanics&quot;;</span>
+    }
+
+    /** Active orders by default; ?status=CLOSED etc. for one status. */
+    @GetMapping(&quot;/repair-orders&quot;)
+    public String repairOrders(@RequestParam(required = false) RepairOrderStatus status, Model model) {
+<span class="fc" id="L128">        requireSignedIn();</span>
+<span class="fc" id="L129">        model.addAttribute(&quot;status&quot;, status);</span>
+<span class="fc" id="L130">        model.addAttribute(&quot;statuses&quot;, RepairOrderStatus.values());</span>
+<span class="fc" id="L131">        model.addAttribute(&quot;orders&quot;, repairOrderService.findOrders(null, null, null, status));</span>
+<span class="fc" id="L132">        model.addAttribute(&quot;customers&quot;, customerService.searchCustomers(null)); // &quot;open an order&quot; form</span>
+<span class="fc" id="L133">        return &quot;repair-orders&quot;;</span>
+    }
+
+    @GetMapping(&quot;/repair-orders/{code}&quot;)
+    public String repairOrder(@PathVariable String code, Model model) {
+<span class="fc" id="L138">        requireSignedIn();</span>
+<span class="fc" id="L139">        RepairOrder order = repairOrderService.getOrder(code);</span>
+<span class="fc" id="L140">        model.addAttribute(&quot;order&quot;, order);</span>
+<span class="fc" id="L141">        model.addAttribute(&quot;parts&quot;, partUsageService.listForOrder(code));</span>
+<span class="fc" id="L142">        model.addAttribute(&quot;costs&quot;, costService.summarize(order));</span>
+<span class="fc" id="L143">        model.addAttribute(&quot;quotes&quot;, quoteService.listForOrder(code));</span>
+<span class="fc" id="L144">        model.addAttribute(&quot;invoice&quot;, invoiceService.findInvoiceForOrder(order).orElse(null));</span>
+<span class="fc" id="L145">        model.addAttribute(&quot;lock&quot;, repairOrderService.getOrderLock(code));</span>
+        // Forms
+<span class="fc" id="L147">        model.addAttribute(&quot;nextStatuses&quot;, nextStatuses(order));</span>
+<span class="fc" id="L148">        model.addAttribute(&quot;mechanics&quot;, mechanicService.listActiveMechanics(null));</span>
+<span class="fc" id="L149">        model.addAttribute(&quot;availableParts&quot;, sparePartService.listParts(null, false));</span>
+<span class="fc" id="L150">        model.addAttribute(&quot;specialties&quot;, Specialty.values());</span>
+<span class="fc" id="L151">        model.addAttribute(&quot;paymentMethods&quot;, PaymentMethod.values());</span>
+<span class="fc" id="L152">        model.addAttribute(&quot;today&quot;, LocalDate.now(clock));</span>
+<span class="fc" id="L153">        return &quot;repair-order&quot;;</span>
+    }
+
+    @GetMapping(&quot;/parts&quot;)
+    public String parts(@RequestParam(required = false) String search,
+                        @RequestParam(defaultValue = &quot;false&quot;) boolean lowStock, Model model) {
+<span class="fc" id="L159">        requireSignedIn();</span>
+<span class="fc" id="L160">        model.addAttribute(&quot;search&quot;, search);</span>
+<span class="fc" id="L161">        model.addAttribute(&quot;lowStock&quot;, lowStock);</span>
+<span class="fc" id="L162">        model.addAttribute(&quot;parts&quot;, sparePartService.listParts(search, lowStock));</span>
+<span class="fc" id="L163">        return &quot;parts&quot;;</span>
+    }
+
+    @GetMapping(&quot;/invoices&quot;)
+    public String invoices(@RequestParam(defaultValue = &quot;false&quot;) boolean outstanding, Model model) {
+<span class="fc" id="L168">        requireSignedIn();</span>
+<span class="fc" id="L169">        model.addAttribute(&quot;outstanding&quot;, outstanding);</span>
+<span class="fc" id="L170">        model.addAttribute(&quot;invoices&quot;, invoiceService.listInvoices(outstanding));</span>
+<span class="fc" id="L171">        return &quot;invoices&quot;;</span>
+    }
+
+    /** F7 pay worksheet (FINANCE/ADMIN see everybody, a mechanic only their own pay). */
+    @GetMapping(&quot;/mechanic-pay&quot;)
+    public String mechanicPay(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                              @RequestParam(required = false) String mechanic, Model model) {
+<span class="fc" id="L179">        requireSignedIn();</span>
+<span class="fc" id="L180">        model.addAttribute(&quot;statement&quot;, mechanicPayService.statement(from, to, mechanic));</span>
+<span class="fc" id="L181">        model.addAttribute(&quot;rule&quot;, PaymentRuleResponse.from(mechanicPayService.getCurrentRule()));</span>
+<span class="fc" id="L182">        model.addAttribute(&quot;ruleTypes&quot;, PaymentRuleType.values());</span>
+<span class="fc" id="L183">        model.addAttribute(&quot;mechanics&quot;, mechanicService.listActiveMechanics(null));</span>
+<span class="fc" id="L184">        model.addAttribute(&quot;mechanic&quot;, mechanic);</span>
+<span class="fc" id="L185">        return &quot;mechanic-pay&quot;;</span>
+    }
+
+    /** F9 audit log (FINANCE / ADMIN), newest first, with the same filters as GET /api/audit. */
+    @GetMapping(&quot;/audit&quot;)
+    public String audit(@RequestParam(required = false) String order,
+                        @RequestParam(required = false) String user,
+                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                        @RequestParam(required = false) String entityType, Model model) {
+<span class="fc" id="L195">        requireSignedIn();</span>
+<span class="fc" id="L196">        model.addAttribute(&quot;log&quot;, auditLogService.search(new AuditQuery(order, user, from, to, entityType, null, 100)));</span>
+<span class="fc" id="L197">        model.addAttribute(&quot;order&quot;, order);</span>
+<span class="fc" id="L198">        model.addAttribute(&quot;user&quot;, user);</span>
+<span class="fc" id="L199">        model.addAttribute(&quot;from&quot;, from);</span>
+<span class="fc" id="L200">        model.addAttribute(&quot;to&quot;, to);</span>
+<span class="fc" id="L201">        model.addAttribute(&quot;entityType&quot;, entityType);</span>
+<span class="fc" id="L202">        return &quot;audit&quot;;</span>
+    }
+
+    /** The statuses the order can move to from the page (INVOICED and CLOSED come from billing). */
+    static List&lt;RepairOrderStatus&gt; nextStatuses(RepairOrder order) {
+<span class="fc" id="L207">        return Arrays.stream(RepairOrderStatus.values())</span>
+<span class="fc" id="L208">                .filter(order.getStatus()::canTransitionTo)</span>
+<span class="pc bpc" id="L209" title="1 of 4 branches missed.">                .filter(status -&gt; status != RepairOrderStatus.INVOICED &amp;&amp; status != RepairOrderStatus.CLOSED)</span>
+<span class="fc" id="L210">                .toList();</span>
+    }
+
+    private void requireSignedIn() {
+<span class="fc" id="L214">        accessPolicy.requireCurrentUser();</span>
+<span class="fc" id="L215">    }</span>
+
+    /** Suggested start for a new appointment: the next full hour (today) or 09:00 (another day). */
+    private LocalDateTime nextFullHour(LocalDate day) {
+<span class="fc" id="L219">        LocalDateTime now = LocalDateTime.now(clock);</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">        if (day.isAfter(now.toLocalDate())) {</span>
+<span class="fc" id="L221">            return day.atTime(9, 0);</span>
+        }
+<span class="fc" id="L223">        return now.truncatedTo(ChronoUnit.HOURS).plusHours(1);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

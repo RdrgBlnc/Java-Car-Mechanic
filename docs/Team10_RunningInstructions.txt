@@ -28,7 +28,7 @@ Team 10 - CP2 Final Project
    The JAR is created as target/Team10_CarWorkshop.jar
 
 3. WHERE TO OPEN IT
-   - Web pages:      http://localhost:8080          (dashboard)
+   - Web pages:      http://localhost:8080          (dashboard; asks you to sign in first)
    - Sign in:        http://localhost:8080/login
    - REST API docs:  http://localhost:8080/swagger-ui.html
    - Database console: off by default (it gives full access to the data). Not needed to
@@ -39,7 +39,8 @@ Team 10 - CP2 Final Project
 
 4. LOGIN FOR EVERY ROLE
    On the sign-in page click one of these users (no password). In the REST API send the
-   header  X-User-Id: <username>  instead.
+   header  X-User-Id: <username>  instead (every API call needs it, reads included;
+   without it the answer is 403).
 
    Username     Name             Role
    ----------   --------------   -----------------------------------------------

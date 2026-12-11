@@ -35,7 +35,7 @@ import java.util.Optional;
  *
  * Rules:
  * <ul>
- *   <li>Only FINANCE or ADMIN can issue an invoice; reading is open to everybody.</li>
+ *   <li>Only FINANCE or ADMIN can issue an invoice; reading: any signed-in user.</li>
  *   <li>The order must be COMPLETED, have an APPROVED quote, and no invoice yet (one invoice per order).</li>
  *   <li>If the actual cost is above the approved quote, the invoice is refused ({@link QuoteExceededException},
  *       422) unless the request says the customer accepted the difference ({@code acceptOverQuote}); that

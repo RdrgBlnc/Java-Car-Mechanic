@@ -173,9 +173,9 @@ This file is the shared implementation checklist for the remaining project work.
 
 - [ ] **D9 – QA lead**
   - [x] 289 test methods in 46 classes, including a real eight-user race on the record lock (`RecordLockConcurrencyTest`) and integration tests of every page and form (`WebPagesTest`, `WebFormsFlowTest`).
-  - [ ] Run `.\mvnw.cmd clean test` from a fresh copy of the ZIP and write the result and the JaCoCo service coverage in report §12.
-  - [ ] Copy `target/site/jacoco` into `docs/coverage/` for the ZIP.
-  - [ ] Build the JAR and start it on another machine (`docs/Team10_RunningInstructions.txt`).
+  - [x] Run `mvnw clean package` from a fresh clone and write the result and the JaCoCo service coverage in report §12 (11 Dec: 327 tests green, service 93.8%). Still to repeat on Windows from the final ZIP.
+  - [x] Copy `target/site/jacoco` into `docs/coverage/` for the ZIP.
+  - [ ] Build the JAR and start it on another machine (done in another folder on the same Mac, 11 Dec; another machine still to do) (`docs/Team10_RunningInstructions.txt`).
 
 - [x] **D10 – Final assembly**
   - [x] Final report `docs/report/report.md` (+ PDF), testing summary, limitations.
@@ -194,11 +194,11 @@ This file is the shared implementation checklist for the remaining project work.
 ## Final team checklist
 
 - [ ] All tasks above are either completed or explicitly marked as deferred/bonus.
-- [ ] `mvn clean test` passes with no failures.
-- [ ] `mvn clean package` produces a runnable JAR.
+- [x] `mvn clean test` passes with no failures.
+- [x] `mvn clean package` produces a runnable JAR.
 - [ ] The app starts from the documented instructions.
 - [ ] API requests and user-guide examples match the actual endpoints.
-- [ ] JaCoCo service coverage is at least 70%.
-- [ ] No generated files, IDE metadata, secrets, or local databases are committed.
+- [x] JaCoCo service coverage is at least 70%.
+- [x] No generated files, IDE metadata, secrets, or local databases are committed (`data/` is ignored).
 - [ ] README, report, diagrams, contribution table, and AI usage logs are complete.
 - [ ] Final `git status` has only intentional project files.

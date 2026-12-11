@@ -104,7 +104,7 @@ This works whether the order is approved through a quote or through the status e
 | Create, send, approve, reject quotes | RECEPTIONIST, ADMIN |
 | Issue invoices | FINANCE, ADMIN |
 | Record payments | FINANCE, RECEPTIONIST, ADMIN |
-| Read parts, quotes, costs, invoices, the dashboard | everybody |
+| Read parts, quotes, costs, invoices, the dashboard | any signed-in user |
 
 ## Dashboard (bonus, C6)
 

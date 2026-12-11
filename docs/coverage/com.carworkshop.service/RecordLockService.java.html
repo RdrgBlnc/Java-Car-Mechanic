@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RecordLockService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service</a> &gt; <span class="el_source">RecordLockService.java</span></div><h1>RecordLockService.java</h1><pre class="source lang-java linenums">package com.carworkshop.service;
+
+import com.carworkshop.exception.RecordLockedException;
+import com.carworkshop.exception.UnauthorizedActionException;
+import com.carworkshop.model.AppUser;
+import com.carworkshop.model.RecordLock;
+import com.carworkshop.model.enums.AuditAction;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.repository.RecordLockRepository;
+import com.carworkshop.security.AccessPolicy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+/**
+ * F8 record locking (pessimistic, with a timeout).
+ *
+ * &lt;ul&gt;
+ *   &lt;li&gt;Whoever edits a record holds its lock for 15 minutes; every new edit renews it.&lt;/li&gt;
+ *   &lt;li&gt;While the lock is active, everyone else has read-only access: their edits get a 409
+ *       ({@link RecordLockedException}) saying who holds the lock and until when.&lt;/li&gt;
+ *   &lt;li&gt;The holder releases the lock when done; ADMIN can force-release anyone's lock (audited).&lt;/li&gt;
+ *   &lt;li&gt;An expired lock is ignored and taken over by the next editor; expired rows are also
+ *       deleted every few minutes.&lt;/li&gt;
+ * &lt;/ul&gt;
+ *
+ * All methods join the caller's transaction, so taking the lock and the edit itself are saved
+ * (or rolled back) together. The unique constraint on (recordType, recordId) and {@code @Version}
+ * on RecordLock protect against two users locking the same record at the same moment.
+ */
+@Service
+@Transactional
+public class RecordLockService {
+
+<span class="fc" id="L44">    private static final Logger log = LoggerFactory.getLogger(RecordLockService.class);</span>
+    static final String AUDIT_ENTITY = &quot;RecordLock&quot;;
+
+    private final RecordLockRepository lockRepository;
+    private final AccessPolicy accessPolicy;
+    private final AuditService auditService;
+    private final Clock clock;
+    private final Duration timeout;
+
+    public RecordLockService(RecordLockRepository lockRepository, AccessPolicy accessPolicy,
+                             AuditService auditService, Clock clock,
+<span class="fc" id="L55">                             @Value(&quot;${workshop.lock.timeout:15m}&quot;) Duration timeout) {</span>
+<span class="pc bpc" id="L56" title="3 of 6 branches missed.">        if (timeout == null || timeout.isNegative() || timeout.isZero()) {</span>
+<span class="nc" id="L57">            throw new IllegalArgumentException(&quot;workshop.lock.timeout must be positive&quot;);</span>
+        }
+<span class="fc" id="L59">        this.lockRepository = lockRepository;</span>
+<span class="fc" id="L60">        this.accessPolicy = accessPolicy;</span>
+<span class="fc" id="L61">        this.auditService = auditService;</span>
+<span class="fc" id="L62">        this.clock = clock;</span>
+<span class="fc" id="L63">        this.timeout = timeout;</span>
+<span class="fc" id="L64">    }</span>
+
+    /** What a user sees about a record's lock. readOnly = someone else is editing it right now. */
+<span class="fc" id="L67">    public record LockStatus(String recordType, String recordId, boolean locked, String lockedBy,</span>
+                             LocalDateTime acquiredAt, LocalDateTime expiresAt,
+                             boolean heldByYou, boolean readOnly) {
+
+        static LockStatus free(String recordType, String recordId) {
+<span class="fc" id="L72">            return new LockStatus(recordType, recordId, false, null, null, null, false, false);</span>
+        }
+
+        static LockStatus of(RecordLock lock, String username) {
+<span class="fc" id="L76">            boolean mine = lock.isHeldBy(username);</span>
+<span class="fc" id="L77">            return new LockStatus(lock.getRecordType(), lock.getRecordId(), true, lock.getLockedBy(),</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">                    lock.getAcquiredAt(), lock.getExpiresAt(), mine, !mine);</span>
+        }
+    }
+
+    // ---------- Used by the lock endpoints ----------
+
+    @Transactional(readOnly = true)
+    public LockStatus getStatus(String recordType, String recordId) {
+<span class="fc" id="L86">        String username = accessPolicy.currentUsername();</span>
+<span class="fc" id="L87">        return findActive(recordType, recordId)</span>
+<span class="fc" id="L88">                .map(lock -&gt; LockStatus.of(lock, username))</span>
+<span class="fc" id="L89">                .orElse(LockStatus.free(recordType, recordId));</span>
+    }
+
+    /** &quot;I am going to edit this&quot;: takes or renews the lock for the current user. */
+    public LockStatus acquire(String recordType, String recordId) {
+<span class="fc" id="L94">        AppUser user = accessPolicy.requireCurrentUser();</span>
+<span class="fc" id="L95">        return LockStatus.of(acquireFor(recordType, recordId, user.getUsername()), user.getUsername());</span>
+    }
+
+    /**
+     * &quot;I am done&quot;: releases the current user's lock. Releasing a record that is not locked does nothing.
+     * Only ADMIN can release a lock held by somebody else.
+     */
+    public void release(String recordType, String recordId) {
+<span class="fc" id="L103">        AppUser user = accessPolicy.requireCurrentUser();</span>
+<span class="fc" id="L104">        Optional&lt;RecordLock&gt; existing = lockRepository.findByRecordTypeAndRecordId(recordType, recordId);</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (existing.isEmpty()) {</span>
+<span class="fc" id="L106">            return;</span>
+        }
+<span class="fc" id="L108">        RecordLock lock = existing.get();</span>
+<span class="fc" id="L109">        LocalDateTime now = now();</span>
+<span class="pc bpc" id="L110" title="1 of 4 branches missed.">        if (!lock.isExpired(now) &amp;&amp; !lock.isHeldBy(user.getUsername())) {</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">            if (!user.hasRole(UserRole.ADMIN)) {</span>
+<span class="fc" id="L112">                throw new UnauthorizedActionException(&quot;Only &quot; + lock.getLockedBy()</span>
+                        + &quot; or an administrator can release the lock on &quot; + recordId);
+            }
+<span class="fc" id="L115">            auditService.record(AUDIT_ENTITY, recordType + &quot;:&quot; + recordId, AuditAction.DELETED, &quot;lockedBy&quot;,</span>
+<span class="fc" id="L116">                    lock.getLockedBy(), null, user.getUsername());</span>
+<span class="fc" id="L117">            log.info(&quot;Lock on {} {} held by {} force-released by {}&quot;, recordType, recordId,</span>
+<span class="fc" id="L118">                    lock.getLockedBy(), user.getUsername());</span>
+        }
+<span class="fc" id="L120">        lockRepository.delete(lock);</span>
+<span class="fc" id="L121">    }</span>
+
+    // ---------- Used by other services before an edit ----------
+
+    /**
+     * Takes or renews the lock for {@code username}. Throws {@link RecordLockedException} (409)
+     * when another user holds an active lock on the record.
+     */
+    public RecordLock acquireFor(String recordType, String recordId, String username) {
+<span class="fc" id="L130">        LocalDateTime now = now();</span>
+<span class="fc" id="L131">        Optional&lt;RecordLock&gt; existing = lockRepository.findByRecordTypeAndRecordId(recordType, recordId);</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        if (existing.isEmpty()) {</span>
+<span class="fc" id="L133">            return createLock(recordType, recordId, username, now);</span>
+        }
+<span class="fc" id="L135">        RecordLock lock = existing.get();</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">        if (lock.isHeldBy(username)) {</span>
+<span class="fc" id="L137">            lock.renew(now, timeout);</span>
+<span class="fc" id="L138">            return lock;</span>
+        }
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        if (!lock.isExpired(now)) {</span>
+<span class="fc" id="L141">            throw new RecordLockedException(recordId, lock.getLockedBy(), lock.getExpiresAt());</span>
+        }
+<span class="fc" id="L143">        log.info(&quot;Expired lock on {} {} (held by {}) taken over by {}&quot;, recordType, recordId,</span>
+<span class="fc" id="L144">                lock.getLockedBy(), username);</span>
+<span class="fc" id="L145">        lock.takeOver(username, now, timeout);</span>
+<span class="fc" id="L146">        return lock;</span>
+    }
+
+    /**
+     * For edits that do not need exclusive access (e.g. adding a work log): allowed unless
+     * another user is editing the record right now. Does not take the lock.
+     */
+    @Transactional(readOnly = true)
+    public void requireNotLockedByOthers(String recordType, String recordId, String username) {
+<span class="fc" id="L155">        findActive(recordType, recordId)</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">                .filter(lock -&gt; !lock.isHeldBy(username))</span>
+<span class="fc" id="L157">                .ifPresent(lock -&gt; {</span>
+<span class="fc" id="L158">                    throw new RecordLockedException(recordId, lock.getLockedBy(), lock.getExpiresAt());</span>
+                });
+<span class="fc" id="L160">    }</span>
+
+    /** Deletes expired locks every 5 minutes. Expired locks are already ignored, this only tidies up. */
+    @Scheduled(fixedDelayString = &quot;${workshop.lock.cleanup-interval:5m}&quot;)
+    public int releaseExpiredLocks() {
+<span class="fc" id="L165">        int deleted = lockRepository.deleteExpired(now());</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">        if (deleted &gt; 0) {</span>
+<span class="fc" id="L167">            log.info(&quot;Removed {} expired record lock(s)&quot;, deleted);</span>
+        }
+<span class="fc" id="L169">        return deleted;</span>
+    }
+
+    public Duration getTimeout() {
+<span class="nc" id="L173">        return timeout;</span>
+    }
+
+    private RecordLock createLock(String recordType, String recordId, String username, LocalDateTime now) {
+        try {
+<span class="fc" id="L178">            return lockRepository.saveAndFlush(new RecordLock(recordType, recordId, username, now, timeout));</span>
+<span class="fc" id="L179">        } catch (DataIntegrityViolationException raceLost) {</span>
+            // Another user created the lock between our check and our insert.
+<span class="fc" id="L181">            throw new RecordLockedException(recordId, &quot;another user&quot;, now.plus(timeout));</span>
+        }
+    }
+
+    private Optional&lt;RecordLock&gt; findActive(String recordType, String recordId) {
+<span class="fc" id="L186">        LocalDateTime now = now();</span>
+<span class="fc" id="L187">        return lockRepository.findByRecordTypeAndRecordId(recordType, recordId)</span>
+<span class="fc bfc" id="L188" title="All 2 branches covered.">                .filter(lock -&gt; !lock.isExpired(now));</span>
+    }
+
+    private LocalDateTime now() {
+<span class="fc" id="L192">        return LocalDateTime.now(clock);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CustomerRequest.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.dto.request</a> &gt; <span class="el_source">CustomerRequest.java</span></div><h1>CustomerRequest.java</h1><pre class="source lang-java linenums">package com.carworkshop.dto.request;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+/** Used both to register and to update a customer. */
+<span class="fc" id="L9">public record CustomerRequest(</span>
+        @NotBlank(message = &quot;First name is required&quot;)
+        @Size(max = 60, message = &quot;First name can have at most 60 characters&quot;)
+        String firstName,
+
+        @NotBlank(message = &quot;Last name is required&quot;)
+        @Size(max = 60, message = &quot;Last name can have at most 60 characters&quot;)
+        String lastName,
+
+        @NotBlank(message = &quot;Phone is required&quot;)
+        @Pattern(regexp = &quot;^\\+?[0-9 ]{7,20}$&quot;, message = &quot;Phone must have 7-20 digits and may start with +&quot;)
+        String phone,
+
+        @Email(message = &quot;Email is not valid&quot;)
+        @Size(max = 120, message = &quot;Email can have at most 120 characters&quot;)
+        String email,
+
+        @Size(max = 200, message = &quot;Address can have at most 200 characters&quot;)
+        String address,
+
+        @Size(max = 500, message = &quot;Notes can have at most 500 characters&quot;)
+        String notes
+) {
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

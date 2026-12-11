@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AppUser.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.model</a> &gt; <span class="el_source">AppUser.java</span></div><h1>AppUser.java</h1><pre class="source lang-java linenums">package com.carworkshop.model;
+
+import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.model.enums.UserRole;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.util.Locale;
+
+import static com.carworkshop.model.DomainValidation.requireNonNull;
+import static com.carworkshop.model.DomainValidation.requireText;
+
+/**
+ * A person who logs in to the system.
+ * Called AppUser because &quot;user&quot; is a reserved word in SQL.
+ * A password field can be added in step D7 (Spring Security).
+ */
+@Entity
+@Table(name = &quot;app_users&quot;)
+public class AppUser {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 40)
+    private String username;
+
+    @Column(nullable = false, length = 100)
+    private String fullName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private UserRole role;
+
+<span class="fc" id="L42">    @Column(nullable = false)</span>
+    private boolean active = true;
+
+    /** Required by JPA only. */
+<span class="fc" id="L46">    protected AppUser() {</span>
+<span class="fc" id="L47">    }</span>
+
+<span class="fc" id="L49">    public AppUser(String username, String fullName, UserRole role) {</span>
+<span class="fc" id="L50">        String cleanUsername = requireText(username, &quot;Username&quot;).toLowerCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">        if (!cleanUsername.matches(&quot;[a-z0-9._-]{3,40}&quot;)) {</span>
+<span class="nc" id="L52">            throw new InvalidRequestException(</span>
+                    &quot;Username must have 3-40 characters: letters, digits, '.', '_' or '-'&quot;);
+        }
+<span class="fc" id="L55">        this.username = cleanUsername;</span>
+<span class="fc" id="L56">        this.fullName = requireText(fullName, &quot;Full name&quot;);</span>
+<span class="fc" id="L57">        this.role = requireNonNull(role, &quot;Role&quot;);</span>
+<span class="fc" id="L58">    }</span>
+
+    public void changeRole(UserRole newRole) {
+<span class="nc" id="L61">        this.role = requireNonNull(newRole, &quot;Role&quot;);</span>
+<span class="nc" id="L62">    }</span>
+
+    public void changeFullName(String newFullName) {
+<span class="nc" id="L65">        this.fullName = requireText(newFullName, &quot;Full name&quot;);</span>
+<span class="nc" id="L66">    }</span>
+
+    public void deactivate() {
+<span class="fc" id="L69">        this.active = false;</span>
+<span class="fc" id="L70">    }</span>
+
+    public void activate() {
+<span class="nc" id="L73">        this.active = true;</span>
+<span class="nc" id="L74">    }</span>
+
+    public boolean hasRole(UserRole expected) {
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        return role == expected;</span>
+    }
+
+    public Long getId() {
+<span class="nc" id="L81">        return id;</span>
+    }
+
+    public String getUsername() {
+<span class="fc" id="L85">        return username;</span>
+    }
+
+    public String getFullName() {
+<span class="fc" id="L89">        return fullName;</span>
+    }
+
+    public UserRole getRole() {
+<span class="fc" id="L93">        return role;</span>
+    }
+
+    public boolean isActive() {
+<span class="fc" id="L97">        return active;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

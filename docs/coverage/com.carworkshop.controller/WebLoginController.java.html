@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WebLoginController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.controller</a> &gt; <span class="el_source">WebLoginController.java</span></div><h1>WebLoginController.java</h1><pre class="source lang-java linenums">package com.carworkshop.controller;
+
+import com.carworkshop.model.AppUser;
+import com.carworkshop.repository.AppUserRepository;
+import com.carworkshop.security.HeaderUserContext;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+
+/**
+ * Sign-in for the web pages. The user picks one of the workshop's users (one per role in the demo data);
+ * the username is kept in the HTTP session and {@link HeaderUserContext} reads it from there, so the
+ * services check roles exactly as they do for the {@code X-User-Id} header of the REST API.
+ *
+ * There are no passwords: this is the same trust level as the header, chosen for the demo.
+ * Spring Security with passwords is listed as future work in the report.
+ */
+@Controller
+public class WebLoginController {
+
+<span class="fc" id="L33">    private static final Logger log = LoggerFactory.getLogger(WebLoginController.class);</span>
+
+    private final AppUserRepository users;
+
+<span class="fc" id="L37">    public WebLoginController(AppUserRepository users) {</span>
+<span class="fc" id="L38">        this.users = users;</span>
+<span class="fc" id="L39">    }</span>
+
+    @GetMapping(&quot;/login&quot;)
+    public String loginPage(Model model) {
+<span class="fc" id="L43">        List&lt;AppUser&gt; active = users.findAll().stream()</span>
+<span class="fc" id="L44">                .filter(AppUser::isActive)</span>
+<span class="fc" id="L45">                .sorted(Comparator.comparing((AppUser user) -&gt; user.getRole().name())</span>
+<span class="fc" id="L46">                        .thenComparing(AppUser::getUsername))</span>
+<span class="fc" id="L47">                .toList();</span>
+<span class="fc" id="L48">        model.addAttribute(&quot;users&quot;, active);</span>
+<span class="fc" id="L49">        return &quot;login&quot;;</span>
+    }
+
+    @PostMapping(&quot;/login&quot;)
+    public String login(@RequestParam(required = false) String username, HttpServletRequest request,
+                        RedirectAttributes redirect) {
+<span class="fc" id="L55">        String wanted = WebForms.text(username);</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">        Optional&lt;AppUser&gt; user = wanted == null ? Optional.empty()</span>
+<span class="fc" id="L57">                : users.findByUsername(wanted.toLowerCase(Locale.ROOT)).filter(AppUser::isActive);</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        if (user.isEmpty()) {</span>
+<span class="fc" id="L59">            redirect.addFlashAttribute(&quot;error&quot;, &quot;Choose one of the active users to sign in&quot;);</span>
+<span class="fc" id="L60">            return &quot;redirect:/login&quot;;</span>
+        }
+        // A new session on every sign-in, so an old session id cannot be reused (session fixation)
+<span class="fc" id="L63">        HttpSession old = request.getSession(false);</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">        if (old != null) {</span>
+<span class="nc" id="L65">            old.invalidate();</span>
+        }
+<span class="fc" id="L67">        request.getSession(true).setAttribute(HeaderUserContext.SESSION_USER, user.get().getUsername());</span>
+<span class="fc" id="L68">        log.info(&quot;Web sign-in: {} ({})&quot;, user.get().getUsername(), user.get().getRole());</span>
+<span class="fc" id="L69">        redirect.addFlashAttribute(&quot;message&quot;, &quot;Signed in as &quot; + user.get().getFullName()</span>
+<span class="fc" id="L70">                + &quot; (&quot; + user.get().getRole() + &quot;)&quot;);</span>
+<span class="fc" id="L71">        return &quot;redirect:/dashboard&quot;;</span>
+    }
+
+    @PostMapping(&quot;/logout&quot;)
+    public String logout(HttpServletRequest request, RedirectAttributes redirect) {
+<span class="fc" id="L76">        HttpSession session = request.getSession(false);</span>
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">        if (session != null) {</span>
+<span class="fc" id="L78">            session.invalidate();</span>
+        }
+<span class="fc" id="L80">        redirect.addFlashAttribute(&quot;message&quot;, &quot;Signed out&quot;);</span>
+<span class="fc" id="L81">        return &quot;redirect:/login&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

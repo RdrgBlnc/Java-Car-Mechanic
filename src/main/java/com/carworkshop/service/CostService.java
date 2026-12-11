@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * F6 estimate vs actual for one repair order (read-only). Everybody may read it.
+ * F6 estimate vs actual for one repair order (read-only). Any signed-in user may read it.
  * The calculations themselves are in {@link CostCalculator}.
  */
 @Service

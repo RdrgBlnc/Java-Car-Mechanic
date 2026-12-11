@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PartUsageStatus.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.model.enums</a> &gt; <span class="el_source">PartUsageStatus.java</span></div><h1>PartUsageStatus.java</h1><pre class="source lang-java linenums">package com.carworkshop.model.enums;
+
+/**
+ * Life cycle of a spare part on a repair job:
+ * &lt;pre&gt;
+ * PLANNED  --(quote approved)--&gt;  RESERVED  --(mechanic uses it)--&gt;  CONSUMED
+ *    |                               |
+ *    +-----------(removed / order cancelled / not used)-----------&gt;  RELEASED
+ * &lt;/pre&gt;
+ * PLANNED parts only count in the quote; RESERVED parts are held in stock for the order;
+ * CONSUMED parts have left the stock and are charged on the invoice.
+ */
+<span class="fc" id="L13">public enum PartUsageStatus {</span>
+<span class="fc" id="L14">    PLANNED,</span>
+<span class="fc" id="L15">    RESERVED,</span>
+<span class="fc" id="L16">    CONSUMED,</span>
+<span class="fc" id="L17">    RELEASED;</span>
+
+    public boolean canTransitionTo(PartUsageStatus target) {
+<span class="fc bfc" id="L20" title="All 3 branches covered.">        return switch (this) {</span>
+<span class="pc bpc" id="L21" title="1 of 6 branches missed.">            case PLANNED -&gt; target == RESERVED || target == CONSUMED || target == RELEASED;</span>
+<span class="pc bpc" id="L22" title="1 of 4 branches missed.">            case RESERVED -&gt; target == CONSUMED || target == RELEASED;</span>
+<span class="fc" id="L23">            case CONSUMED, RELEASED -&gt; false;</span>
+        };
+    }
+
+    /** Counted in the quote (estimate). */
+    public boolean isEstimate() {
+<span class="fc bfc" id="L29" title="All 4 branches covered.">        return this == PLANNED || this == RESERVED;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

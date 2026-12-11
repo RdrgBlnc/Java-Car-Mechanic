@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PartUsageService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service</a> &gt; <span class="el_source">PartUsageService.java</span></div><h1>PartUsageService.java</h1><pre class="source lang-java linenums">package com.carworkshop.service;
+
+import com.carworkshop.dto.request.PartUsageRequest;
+import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.exception.InvalidStatusTransitionException;
+import com.carworkshop.exception.PartUsageNotFoundException;
+import com.carworkshop.model.AppUser;
+import com.carworkshop.model.PartUsage;
+import com.carworkshop.model.RepairJob;
+import com.carworkshop.model.RepairOrder;
+import com.carworkshop.model.SparePart;
+import com.carworkshop.model.enums.AuditAction;
+import com.carworkshop.model.enums.PartUsageStatus;
+import com.carworkshop.model.enums.RepairOrderStatus;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.repository.PartUsageRepository;
+import com.carworkshop.security.AccessPolicy;
+import com.carworkshop.service.event.RepairJobRemoving;
+import com.carworkshop.service.event.RepairOrderStatusChanged;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * F5/F6: spare parts on repair jobs, and the stock they reserve or use.
+ *
+ * What happens when a part is added depends on the order's status:
+ * &lt;ul&gt;
+ *   &lt;li&gt;OPEN / QUOTED: the part is PLANNED (it only counts in the quote). RECEPTIONIST, PARTS_MANAGER, ADMIN.&lt;/li&gt;
+ *   &lt;li&gt;APPROVED: the part is RESERVED straight away. Same roles.&lt;/li&gt;
+ *   &lt;li&gt;IN_PROGRESS: the part is CONSUMED (used now, taken from stock). A MECHANIC of the job's specialty,
+ *       PARTS_MANAGER or ADMIN.&lt;/li&gt;
+ *   &lt;li&gt;Any later status: parts can no longer be added.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * It also reacts to repair-order events: approving the order reserves its planned parts (422 if there is
+ * not enough stock, and the approval is rolled back); cancelling or completing the order releases the parts
+ * that were not used; removing a job deletes its unused part lines (or refuses if parts were used on it).
+ */
+@Service
+@Transactional
+public class PartUsageService {
+
+<span class="fc" id="L51">    private static final Logger log = LoggerFactory.getLogger(PartUsageService.class);</span>
+    static final String JOB_ENTITY_TYPE = &quot;RepairJob&quot;;
+
+<span class="fc" id="L54">    static final Set&lt;RepairOrderStatus&gt; PLANNING_STATUSES = EnumSet.of(</span>
+            RepairOrderStatus.OPEN, RepairOrderStatus.QUOTED, RepairOrderStatus.APPROVED);
+
+    /** A part line plus the over-quote warning to show to the user, if any. */
+<span class="fc" id="L58">    public record PartLineResult(PartUsage usage, String costWarning) {</span>
+    }
+
+    private final PartUsageRepository partUsageRepository;
+    private final SparePartService sparePartService;
+    private final RepairOrderService repairOrderService;
+    private final CostService costService;
+    private final AccessPolicy accessPolicy;
+    private final RecordLockService lockService;
+    private final AuditService auditService;
+    private final Clock clock;
+
+    public PartUsageService(PartUsageRepository partUsageRepository, SparePartService sparePartService,
+                            RepairOrderService repairOrderService, CostService costService,
+                            AccessPolicy accessPolicy, RecordLockService lockService,
+<span class="fc" id="L73">                            AuditService auditService, Clock clock) {</span>
+<span class="fc" id="L74">        this.partUsageRepository = partUsageRepository;</span>
+<span class="fc" id="L75">        this.sparePartService = sparePartService;</span>
+<span class="fc" id="L76">        this.repairOrderService = repairOrderService;</span>
+<span class="fc" id="L77">        this.costService = costService;</span>
+<span class="fc" id="L78">        this.accessPolicy = accessPolicy;</span>
+<span class="fc" id="L79">        this.lockService = lockService;</span>
+<span class="fc" id="L80">        this.auditService = auditService;</span>
+<span class="fc" id="L81">        this.clock = clock;</span>
+<span class="fc" id="L82">    }</span>
+
+    // ---------- Used by the API ----------
+
+    public PartLineResult addPart(String orderCode, Long jobId, PartUsageRequest request) {
+<span class="fc" id="L87">        RepairJob job = repairOrderService.getJob(orderCode, jobId);</span>
+<span class="fc" id="L88">        RepairOrderStatus status = job.getRepairOrder().getStatus();</span>
+        AppUser user;
+<span class="fc bfc" id="L90" title="All 2 branches covered.">        if (status == RepairOrderStatus.IN_PROGRESS) {</span>
+<span class="fc" id="L91">            user = accessPolicy.requireCanEditJob(job, UserRole.PARTS_MANAGER, UserRole.ADMIN);</span>
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">        } else if (PLANNING_STATUSES.contains(status)) {</span>
+<span class="fc" id="L93">            user = requirePlanner();</span>
+        } else {
+<span class="nc" id="L95">            throw new InvalidStatusTransitionException(&quot;Repair order &quot; + orderCode + &quot; is &quot; + status</span>
+                    + &quot;: parts can no longer be added&quot;);
+        }
+<span class="fc" id="L98">        requireJobNotLockedByOthers(job, user);</span>
+
+<span class="fc" id="L100">        SparePart part = sparePartService.getActivePart(request.partCode());</span>
+<span class="fc" id="L101">        LocalDateTime now = now();</span>
+<span class="fc" id="L102">        PartUsage usage = new PartUsage(job, part, request.quantity(), now, user.getUsername());</span>
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">        if (status == RepairOrderStatus.APPROVED) {</span>
+<span class="nc" id="L104">            usage.reserve(now);</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        } else if (status == RepairOrderStatus.IN_PROGRESS) {</span>
+<span class="fc" id="L106">            usage.consume(now);</span>
+        }
+<span class="fc" id="L108">        PartUsage saved = partUsageRepository.save(usage);</span>
+<span class="fc" id="L109">        audit(job, null, saved.describe() + &quot; &quot; + saved.getStatus(), user.getUsername());</span>
+<span class="fc" id="L110">        sparePartService.warnIfLow(part);</span>
+<span class="fc" id="L111">        return withWarning(saved);</span>
+    }
+
+    /** A RESERVED (or PLANNED) part is used during the work. The order must be IN_PROGRESS. */
+    public PartLineResult consumePart(String orderCode, Long jobId, Long usageId) {
+<span class="fc" id="L116">        RepairJob job = repairOrderService.getJob(orderCode, jobId);</span>
+<span class="fc" id="L117">        RepairOrder order = job.getRepairOrder();</span>
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">        if (order.getStatus() != RepairOrderStatus.IN_PROGRESS) {</span>
+<span class="nc" id="L119">            throw new InvalidStatusTransitionException(&quot;Repair order &quot; + orderCode + &quot; is &quot; + order.getStatus()</span>
+                    + &quot;: parts can only be used while it is IN_PROGRESS&quot;);
+        }
+<span class="fc" id="L122">        AppUser user = accessPolicy.requireCanEditJob(job, UserRole.PARTS_MANAGER, UserRole.ADMIN);</span>
+<span class="fc" id="L123">        requireJobNotLockedByOthers(job, user);</span>
+<span class="fc" id="L124">        PartUsage usage = getUsage(job, usageId);</span>
+<span class="fc" id="L125">        String before = usage.getStatus().name();</span>
+<span class="fc" id="L126">        usage.consume(now());</span>
+<span class="fc" id="L127">        audit(job, usage.describe() + &quot; &quot; + before, usage.describe() + &quot; &quot; + usage.getStatus(), user.getUsername());</span>
+<span class="fc" id="L128">        sparePartService.warnIfLow(usage.getPart());</span>
+<span class="fc" id="L129">        return withWarning(usage);</span>
+    }
+
+    /** Takes a part that was not used off the job; reserved units go back to stock. Used parts cannot be removed. */
+    public PartUsage removePart(String orderCode, Long jobId, Long usageId) {
+<span class="nc" id="L134">        RepairJob job = repairOrderService.getJob(orderCode, jobId);</span>
+<span class="nc" id="L135">        AppUser user = requirePlanner();</span>
+<span class="nc" id="L136">        requireJobNotLockedByOthers(job, user);</span>
+<span class="nc" id="L137">        PartUsage usage = getUsage(job, usageId);</span>
+<span class="nc" id="L138">        String before = usage.getStatus().name();</span>
+<span class="nc" id="L139">        usage.release(now());</span>
+<span class="nc" id="L140">        audit(job, usage.describe() + &quot; &quot; + before, usage.describe() + &quot; &quot; + usage.getStatus(), user.getUsername());</span>
+<span class="nc" id="L141">        return usage;</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;PartUsage&gt; listForOrder(String orderCode) {
+<span class="fc" id="L146">        RepairOrder order = repairOrderService.getOrder(orderCode);</span>
+<span class="fc" id="L147">        return partUsageRepository.findByJob_RepairOrder_IdOrderByIdAsc(order.getId());</span>
+    }
+
+    // ---------- Reactions to repair-order events ----------
+
+    /** Runs inside the same transaction as the status change: an exception here rolls the change back. */
+    @EventListener
+    public void onOrderStatusChanged(RepairOrderStatusChanged event) {
+<span class="fc" id="L155">        RepairOrderStatus target = event.to();</span>
+<span class="fc bfc" id="L156" title="All 6 branches covered.">        if (target != RepairOrderStatus.APPROVED &amp;&amp; target != RepairOrderStatus.CANCELLED</span>
+                &amp;&amp; target != RepairOrderStatus.COMPLETED) {
+<span class="fc" id="L158">            return;</span>
+        }
+<span class="fc" id="L160">        LocalDateTime now = now();</span>
+<span class="fc bfc" id="L161" title="All 2 branches covered.">        for (PartUsage usage : partUsageRepository.findByJob_RepairOrder_IdOrderByIdAsc(event.order().getId())) {</span>
+<span class="pc bpc" id="L162" title="1 of 4 branches missed.">            if (target == RepairOrderStatus.APPROVED &amp;&amp; usage.getStatus() == PartUsageStatus.PLANNED) {</span>
+<span class="fc" id="L163">                usage.reserve(now); // InsufficientStockException (422) cancels the approval</span>
+<span class="fc" id="L164">                audit(usage.getJob(), usage.describe() + &quot; PLANNED&quot;, usage.describe() + &quot; RESERVED&quot;, event.performedBy());</span>
+<span class="pc bpc" id="L165" title="1 of 4 branches missed.">            } else if (target != RepairOrderStatus.APPROVED &amp;&amp; usage.isEstimate()) {</span>
+<span class="fc" id="L166">                String before = usage.getStatus().name();</span>
+<span class="fc" id="L167">                usage.release(now);</span>
+<span class="fc" id="L168">                audit(usage.getJob(), usage.describe() + &quot; &quot; + before, usage.describe() + &quot; RELEASED&quot;,</span>
+<span class="fc" id="L169">                        event.performedBy());</span>
+            }
+<span class="fc" id="L171">        }</span>
+<span class="fc" id="L172">    }</span>
+
+    /** A job can only be removed when no parts were used on it; its unused part lines are deleted with it. */
+    @EventListener
+    public void onJobRemoving(RepairJobRemoving event) {
+<span class="fc" id="L177">        RepairJob job = event.job();</span>
+<span class="fc" id="L178">        List&lt;PartUsage&gt; usages = partUsageRepository.findByJob_IdOrderByIdAsc(job.getId());</span>
+<span class="pc bpc" id="L179" title="1 of 2 branches missed.">        if (usages.stream().anyMatch(PartUsage::isConsumed)) {</span>
+<span class="fc" id="L180">            throw new InvalidRequestException(&quot;Job #&quot; + job.getId()</span>
+                    + &quot; has spare parts used on it and cannot be removed&quot;);
+        }
+<span class="nc" id="L183">        LocalDateTime now = now();</span>
+<span class="nc bnc" id="L184" title="All 2 branches missed.">        for (PartUsage usage : usages) {</span>
+<span class="nc bnc" id="L185" title="All 2 branches missed.">            if (usage.isEstimate()) {</span>
+<span class="nc" id="L186">                usage.release(now);</span>
+            }
+<span class="nc" id="L188">        }</span>
+<span class="nc bnc" id="L189" title="All 2 branches missed.">        if (!usages.isEmpty()) {</span>
+<span class="nc" id="L190">            log.info(&quot;Removing {} part line(s) of job #{} ({})&quot;, usages.size(), job.getId(), event.performedBy());</span>
+<span class="nc" id="L191">            partUsageRepository.deleteAll(usages);</span>
+        }
+<span class="nc" id="L193">    }</span>
+
+    // ---------- Helpers ----------
+
+    private AppUser requirePlanner() {
+<span class="fc" id="L198">        return accessPolicy.requireAnyRole(UserRole.RECEPTIONIST, UserRole.PARTS_MANAGER, UserRole.ADMIN);</span>
+    }
+
+    private void requireJobNotLockedByOthers(RepairJob job, AppUser user) {
+<span class="fc" id="L202">        lockService.requireNotLockedByOthers(RepairOrderService.JOB_LOCK, RepairOrderService.jobRef(job),</span>
+<span class="fc" id="L203">                user.getUsername());</span>
+<span class="fc" id="L204">    }</span>
+
+    private PartUsage getUsage(RepairJob job, Long usageId) {
+<span class="fc" id="L207">        return partUsageRepository.findByIdAndJob_Id(usageId, job.getId())</span>
+<span class="pc" id="L208">                .orElseThrow(() -&gt; new PartUsageNotFoundException(job.getId(), usageId));</span>
+    }
+
+    private PartLineResult withWarning(PartUsage usage) {
+<span class="fc" id="L212">        return new PartLineResult(usage, costService.overQuoteWarning(usage.getJob().getRepairOrder()).orElse(null));</span>
+    }
+
+    private void audit(RepairJob job, String oldValue, String newValue, String username) {
+<span class="fc" id="L216">        auditService.record(JOB_ENTITY_TYPE, RepairOrderService.jobRef(job), AuditAction.UPDATED, &quot;parts&quot;,</span>
+                oldValue, newValue, username);
+<span class="fc" id="L218">    }</span>
+
+    private LocalDateTime now() {
+<span class="fc" id="L221">        return LocalDateTime.now(clock);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

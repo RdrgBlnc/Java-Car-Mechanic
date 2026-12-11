@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ApiSignInInterceptor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.security</a> &gt; <span class="el_source">ApiSignInInterceptor.java</span></div><h1>ApiSignInInterceptor.java</h1><pre class="source lang-java linenums">package com.carworkshop.security;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.web.servlet.HandlerInterceptor;
+
+/**
+ * Every REST call under {@code /api} needs a known, active user (the {@code X-User-Id} header or a web
+ * sign-in), reads included. Without one, {@link AccessPolicy#requireCurrentUser()} throws
+ * {@code UnauthorizedActionException}, which {@code GlobalExceptionHandler} turns into the usual 403 JSON body.
+ *
+ * This only answers &quot;is somebody signed in?&quot;. What each role may do is still checked in the services.
+ * The check sits here, in front of the API, rather than in every service read method because those methods
+ * are also used by code that runs without a user (DataLoader at start-up, the scheduled reminders).
+ *
+ * The policy is looked up lazily so {@code @WebMvcTest} slices without it can still start.
+ */
+public class ApiSignInInterceptor implements HandlerInterceptor {
+
+    private final ObjectProvider&lt;AccessPolicy&gt; accessPolicy;
+
+<span class="fc" id="L23">    public ApiSignInInterceptor(ObjectProvider&lt;AccessPolicy&gt; accessPolicy) {</span>
+<span class="fc" id="L24">        this.accessPolicy = accessPolicy;</span>
+<span class="fc" id="L25">    }</span>
+
+    @Override
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+<span class="fc" id="L29">        AccessPolicy policy = accessPolicy.getIfAvailable();</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        if (policy != null) {</span>
+<span class="fc" id="L31">            policy.requireCurrentUser();</span>
+        }
+<span class="fc" id="L33">        return true;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

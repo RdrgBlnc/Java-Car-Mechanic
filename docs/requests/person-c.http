@@ -79,6 +79,7 @@ X-User-Id: reception1
 
 ### 11. Stock now: 15 in stock, 2 reserved, 13 available
 GET http://localhost:8080/api/parts/PRT-0001
+X-User-Id: reception1
 
 ### 12. Start the work
 PATCH http://localhost:8080/api/repair-orders/RO-1001/status
@@ -107,6 +108,7 @@ X-User-Id: engine1
 
 ### 16. Estimate vs actual (overQuote = true after request 15)
 GET http://localhost:8080/api/repair-orders/RO-1001/costs
+X-User-Id: reception1
 
 ### 17. Finish the job and the order (release the lock first if someone else holds it)
 POST http://localhost:8080/api/repair-orders/RO-1001/jobs/1/complete
@@ -150,6 +152,7 @@ X-User-Id: finance1
 
 ### 23. Outstanding invoices
 GET http://localhost:8080/api/invoices?outstanding=true
+X-User-Id: reception1
 
 ### 24. Pay the rest -> PAID, order CLOSED. 133.50 - 50.00 = 83.50 with the 48.00 rate
 ### (77.50 if the rate is still 45.00): use "outstandingAmount" from request 23
@@ -161,9 +164,12 @@ X-User-Id: reception1
 
 ### 25. Invoice with its payments, and the closed order
 GET http://localhost:8080/api/invoices/INV-0001
+X-User-Id: reception1
 
 ###
 GET http://localhost:8080/api/repair-orders/RO-1001
+X-User-Id: reception1
 
 ### 26. Low-stock parts and the dashboard (open http://localhost:8080/dashboard in a browser)
 GET http://localhost:8080/api/parts?lowStock=true
+X-User-Id: reception1

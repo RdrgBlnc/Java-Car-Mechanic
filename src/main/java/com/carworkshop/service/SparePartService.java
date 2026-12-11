@@ -22,7 +22,7 @@ import java.util.Map;
 
 /**
  * F5 spare-parts catalogue and stock.
- * Reading is open to everybody; changing the catalogue or the stock: PARTS_MANAGER or ADMIN.
+ * Reading: any signed-in user; changing the catalogue or the stock: PARTS_MANAGER or ADMIN.
  * Reserving and using parts for repair jobs is done by {@link PartUsageService}.
  *
  * Every operation runs in a transaction, and SparePart has a {@code @Version}: if two users change

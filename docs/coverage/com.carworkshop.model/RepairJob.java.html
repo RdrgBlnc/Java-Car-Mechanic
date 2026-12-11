@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RepairJob.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.model</a> &gt; <span class="el_source">RepairJob.java</span></div><h1>RepairJob.java</h1><pre class="source lang-java linenums">package com.carworkshop.model;
+
+import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.exception.InvalidStatusTransitionException;
+import com.carworkshop.model.enums.Specialty;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.DiscriminatorColumn;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Inheritance;
+import jakarta.persistence.InheritanceType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
+import static com.carworkshop.model.DomainValidation.optionalText;
+import static com.carworkshop.model.DomainValidation.requireNonNull;
+import static com.carworkshop.model.DomainValidation.requireText;
+
+/**
+ * One piece of work inside a repair order. Each subclass belongs to exactly one {@link Specialty},
+ * and only mechanics of that specialty can be assigned to it and log hours on it.
+ *
+ * All job types are stored in one table (&quot;single table&quot; inheritance) with a &quot;job_type&quot; column,
+ * so a repair order can load all its jobs with one query.
+ */
+@Entity
+@Table(name = &quot;repair_jobs&quot;)
+@Inheritance(strategy = InheritanceType.SINGLE_TABLE)
+@DiscriminatorColumn(name = &quot;job_type&quot;, length = 20)
+public abstract class RepairJob {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = &quot;repair_order_id&quot;, nullable = false)
+    private RepairOrder repairOrder;
+
+    @Column(nullable = false, length = 300)
+    private String description;
+
+    /** Labour estimate in hours, used for the quote (F6). */
+    @Column(nullable = false, precision = 6, scale = 2)
+    private BigDecimal estimatedHours;
+
+    @Column(nullable = false)
+    private boolean completed;
+
+    /** Several mechanics can work on the same job (all with the job's specialty). */
+<span class="fc" id="L68">    @ManyToMany</span>
+    @JoinTable(name = &quot;repair_job_mechanics&quot;,
+            joinColumns = @JoinColumn(name = &quot;repair_job_id&quot;),
+            inverseJoinColumns = @JoinColumn(name = &quot;mechanic_id&quot;))
+    @OrderBy(&quot;id ASC&quot;)
+    private List&lt;Mechanic&gt; mechanics = new ArrayList&lt;&gt;();
+
+<span class="fc" id="L75">    @OneToMany(mappedBy = &quot;job&quot;, cascade = CascadeType.ALL, orphanRemoval = true)</span>
+    @OrderBy(&quot;id ASC&quot;)
+    private List&lt;WorkLog&gt; workLogs = new ArrayList&lt;&gt;();
+
+    /** Required by JPA only. */
+<span class="fc" id="L80">    protected RepairJob() {</span>
+<span class="fc" id="L81">    }</span>
+
+<span class="fc" id="L83">    protected RepairJob(String description, BigDecimal estimatedHours) {</span>
+<span class="fc" id="L84">        this.description = requireText(description, &quot;Job description&quot;);</span>
+<span class="fc" id="L85">        this.estimatedHours = WorkLog.validateHours(estimatedHours, &quot;Estimated hours&quot;, WorkLog.MAX_ESTIMATED_HOURS);</span>
+<span class="fc" id="L86">    }</span>
+
+    /** The specialty a mechanic needs to work on this job. */
+    public abstract Specialty getRequiredSpecialty();
+
+    /** Short label for lists and the API, e.g. &quot;Engine&quot;. */
+    public String getJobType() {
+<span class="fc" id="L93">        return getRequiredSpecialty().getLabel();</span>
+    }
+
+    /** Called by RepairOrder.addJob only. */
+    void attachTo(RepairOrder order) {
+<span class="pc bpc" id="L98" title="1 of 2 branches missed.">        if (this.repairOrder != null) {</span>
+<span class="nc" id="L99">            throw new IllegalStateException(&quot;Job already belongs to order &quot; + repairOrder.getCode());</span>
+        }
+<span class="fc" id="L101">        this.repairOrder = order;</span>
+<span class="fc" id="L102">    }</span>
+
+    public void assignMechanic(Mechanic mechanic) {
+<span class="fc" id="L105">        requireNonNull(mechanic, &quot;Mechanic&quot;);</span>
+<span class="fc" id="L106">        requireOpen();</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        if (!mechanic.isActive()) {</span>
+<span class="fc" id="L108">            throw new InvalidRequestException(&quot;Mechanic &quot; + mechanic.getCode() + &quot; is not active&quot;);</span>
+        }
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        if (!mechanic.hasSpecialty(getRequiredSpecialty())) {</span>
+<span class="fc" id="L111">            throw new InvalidRequestException(&quot;Mechanic &quot; + mechanic.getCode() + &quot; (&quot; + mechanic.getSpecialty()</span>
+<span class="fc" id="L112">                    + &quot;) cannot be assigned to a &quot; + getRequiredSpecialty() + &quot; job&quot;);</span>
+        }
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        if (isAssigned(mechanic)) {</span>
+<span class="fc" id="L115">            throw new InvalidRequestException(&quot;Mechanic &quot; + mechanic.getCode() + &quot; is already assigned to this job&quot;);</span>
+        }
+<span class="fc" id="L117">        mechanics.add(mechanic);</span>
+<span class="fc" id="L118">    }</span>
+
+    /** A mechanic who already logged hours stays assigned, so the pay split keeps working. */
+    public void unassignMechanic(Mechanic mechanic) {
+<span class="fc" id="L122">        requireNonNull(mechanic, &quot;Mechanic&quot;);</span>
+<span class="fc" id="L123">        requireOpen();</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        if (workLogs.stream().anyMatch(log -&gt; sameMechanic(log.getMechanic(), mechanic))) {</span>
+<span class="fc" id="L125">            throw new InvalidRequestException(&quot;Mechanic &quot; + mechanic.getCode()</span>
+                    + &quot; has logged hours on this job and cannot be removed&quot;);
+        }
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">        if (!mechanics.removeIf(m -&gt; sameMechanic(m, mechanic))) {</span>
+<span class="nc" id="L129">            throw new InvalidRequestException(&quot;Mechanic &quot; + mechanic.getCode() + &quot; is not assigned to this job&quot;);</span>
+        }
+<span class="fc" id="L131">    }</span>
+
+    /**
+     * Records hours worked. The order must be IN_PROGRESS, the job not finished,
+     * and the mechanic assigned to this job.
+     */
+    public WorkLog logWork(Mechanic mechanic, BigDecimal hours, LocalDate workDate, String notes,
+                           LocalDateTime loggedAt, String loggedBy) {
+<span class="fc" id="L139">        requireNonNull(mechanic, &quot;Mechanic&quot;);</span>
+<span class="fc" id="L140">        requireOpen();</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        if (!repairOrder.getStatus().acceptsWork()) {</span>
+<span class="fc" id="L142">            throw new InvalidStatusTransitionException(&quot;Repair order &quot; + repairOrder.getCode() + &quot; is &quot;</span>
+<span class="fc" id="L143">                    + repairOrder.getStatus() + &quot;: hours can only be logged while it is IN_PROGRESS&quot;);</span>
+        }
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        if (!isAssigned(mechanic)) {</span>
+<span class="fc" id="L146">            throw new InvalidRequestException(&quot;Mechanic &quot; + mechanic.getCode() + &quot; is not assigned to this job&quot;);</span>
+        }
+<span class="fc" id="L148">        WorkLog log = new WorkLog(this, mechanic, hours, workDate, notes, loggedAt, loggedBy);</span>
+<span class="fc" id="L149">        workLogs.add(log);</span>
+<span class="fc" id="L150">        return log;</span>
+    }
+
+    public void markCompleted() {
+<span class="fc" id="L154">        requireOpen();</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        if (workLogs.isEmpty()) {</span>
+<span class="fc" id="L156">            throw new InvalidStatusTransitionException(&quot;A job with no logged hours cannot be completed&quot;);</span>
+        }
+<span class="fc" id="L158">        this.completed = true;</span>
+<span class="fc" id="L159">    }</span>
+
+    /** Re-opens a finished job, e.g. when the customer reports the problem is still there. */
+    public void reopen() {
+<span class="fc bfc" id="L163" title="All 2 branches covered.">        if (!completed) {</span>
+<span class="fc" id="L164">            throw new InvalidStatusTransitionException(&quot;Job is not completed&quot;);</span>
+        }
+<span class="pc bpc" id="L166" title="1 of 2 branches missed.">        if (!repairOrder.getStatus().acceptsWork()) {</span>
+<span class="nc" id="L167">            throw new InvalidStatusTransitionException(&quot;Repair order &quot; + repairOrder.getCode() + &quot; is &quot;</span>
+<span class="nc" id="L168">                    + repairOrder.getStatus() + &quot;: its jobs can no longer be re-opened&quot;);</span>
+        }
+<span class="fc" id="L170">        this.completed = false;</span>
+<span class="fc" id="L171">    }</span>
+
+    public void updateDetails(String newDescription, BigDecimal newEstimatedHours) {
+<span class="fc" id="L174">        requireOpen();</span>
+<span class="fc" id="L175">        this.description = requireText(newDescription, &quot;Job description&quot;);</span>
+<span class="fc" id="L176">        this.estimatedHours = WorkLog.validateHours(newEstimatedHours, &quot;Estimated hours&quot;,</span>
+                WorkLog.MAX_ESTIMATED_HOURS);
+<span class="fc" id="L178">    }</span>
+
+    /** True when hours have been logged on this job (it can then no longer be removed from the order). */
+    public boolean hasRecordedWork() {
+<span class="fc bfc" id="L182" title="All 2 branches covered.">        return !workLogs.isEmpty();</span>
+    }
+
+    public boolean isAssigned(Mechanic mechanic) {
+<span class="fc" id="L186">        return mechanics.stream().anyMatch(m -&gt; sameMechanic(m, mechanic));</span>
+    }
+
+    public BigDecimal getTotalHours() {
+<span class="fc" id="L190">        return workLogs.stream()</span>
+<span class="fc" id="L191">                .map(WorkLog::getHours)</span>
+<span class="fc" id="L192">                .reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);</span>
+    }
+
+    public BigDecimal getHoursOf(Mechanic mechanic) {
+<span class="fc" id="L196">        return workLogs.stream()</span>
+<span class="fc" id="L197">                .filter(log -&gt; sameMechanic(log.getMechanic(), mechanic))</span>
+<span class="fc" id="L198">                .map(WorkLog::getHours)</span>
+<span class="fc" id="L199">                .reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);</span>
+    }
+
+    private void requireOpen() {
+<span class="fc bfc" id="L203" title="All 2 branches covered.">        if (completed) {</span>
+<span class="fc" id="L204">            throw new InvalidStatusTransitionException(&quot;Job is already completed: re-open it first&quot;);</span>
+        }
+<span class="fc" id="L206">    }</span>
+
+    /** Same object, or same database ID (works with Hibernate proxies). */
+    static boolean sameMechanic(Mechanic a, Mechanic b) {
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        if (a == b) {</span>
+<span class="fc" id="L211">            return true;</span>
+        }
+<span class="pc bpc" id="L213" title="2 of 4 branches missed.">        if (a == null || b == null) {</span>
+<span class="nc" id="L214">            return false;</span>
+        }
+<span class="pc bpc" id="L216" title="2 of 4 branches missed.">        return a.getId() != null &amp;&amp; Objects.equals(a.getId(), b.getId());</span>
+    }
+
+    protected static String cleanOptional(String text) {
+<span class="fc" id="L220">        return optionalText(text);</span>
+    }
+
+    public Long getId() {
+<span class="fc" id="L224">        return id;</span>
+    }
+
+    public RepairOrder getRepairOrder() {
+<span class="fc" id="L228">        return repairOrder;</span>
+    }
+
+    public String getDescription() {
+<span class="fc" id="L232">        return description;</span>
+    }
+
+    public BigDecimal getEstimatedHours() {
+<span class="fc" id="L236">        return estimatedHours;</span>
+    }
+
+    public boolean isCompleted() {
+<span class="fc" id="L240">        return completed;</span>
+    }
+
+    public List&lt;Mechanic&gt; getMechanics() {
+<span class="fc" id="L244">        return Collections.unmodifiableList(mechanics);</span>
+    }
+
+    public List&lt;WorkLog&gt; getWorkLogs() {
+<span class="fc" id="L248">        return Collections.unmodifiableList(workLogs);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

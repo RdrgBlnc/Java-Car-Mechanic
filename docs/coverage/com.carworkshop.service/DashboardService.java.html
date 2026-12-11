@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DashboardService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service</a> &gt; <span class="el_source">DashboardService.java</span></div><h1>DashboardService.java</h1><pre class="source lang-java linenums">package com.carworkshop.service;
+
+import com.carworkshop.model.Appointment;
+import com.carworkshop.model.Invoice;
+import com.carworkshop.model.RepairOrder;
+import com.carworkshop.model.SparePart;
+import com.carworkshop.repository.CustomerRepository;
+import com.carworkshop.security.AccessPolicy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+/**
+ * C6 (bonus): read-only data for the administration dashboard (Appendix H of the brief).
+ * It only reads through the other services, and turns entities into plain rows so the page
+ * does not depend on lazy loading. Nothing here changes data.
+ */
+@Service
+@Transactional(readOnly = true)
+public class DashboardService {
+
+<span class="fc" id="L27">    static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern(&quot;HH:mm&quot;);</span>
+<span class="fc" id="L28">    static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern(&quot;dd/MM/yyyy HH:mm&quot;);</span>
+
+<span class="fc" id="L30">    public record OrderRow(String code, String plate, String customer, String status, String openedAt) {</span>
+    }
+
+<span class="fc" id="L33">    public record AppointmentRow(String time, String customer, String plate, String mechanic, String type,</span>
+                                 String status) {
+    }
+
+<span class="fc" id="L37">    public record PartRow(String code, String name, int available, int reorderLevel) {</span>
+    }
+
+<span class="fc" id="L40">    public record InvoiceRow(String code, String orderCode, String customer, BigDecimal total,</span>
+                             BigDecimal outstanding, String status) {
+    }
+
+<span class="fc" id="L44">    public record DashboardView(LocalDate date, long registeredCustomers, List&lt;OrderRow&gt; activeOrders,</span>
+                                List&lt;AppointmentRow&gt; todaysAppointments, List&lt;PartRow&gt; lowStockParts,
+                                List&lt;InvoiceRow&gt; outstandingInvoices, BigDecimal outstandingTotal) {
+    }
+
+    private final RepairOrderService repairOrderService;
+    private final AppointmentService appointmentService;
+    private final SparePartService sparePartService;
+    private final InvoiceService invoiceService;
+    private final CustomerRepository customerRepository;
+    private final AccessPolicy accessPolicy;
+    private final Clock clock;
+
+    public DashboardService(RepairOrderService repairOrderService, AppointmentService appointmentService,
+                            SparePartService sparePartService, InvoiceService invoiceService,
+<span class="fc" id="L59">                            CustomerRepository customerRepository, AccessPolicy accessPolicy, Clock clock) {</span>
+<span class="fc" id="L60">        this.repairOrderService = repairOrderService;</span>
+<span class="fc" id="L61">        this.appointmentService = appointmentService;</span>
+<span class="fc" id="L62">        this.sparePartService = sparePartService;</span>
+<span class="fc" id="L63">        this.invoiceService = invoiceService;</span>
+<span class="fc" id="L64">        this.customerRepository = customerRepository;</span>
+<span class="fc" id="L65">        this.accessPolicy = accessPolicy;</span>
+<span class="fc" id="L66">        this.clock = clock;</span>
+<span class="fc" id="L67">    }</span>
+
+    public DashboardView build() {
+<span class="fc" id="L70">        accessPolicy.requireCurrentUser();</span>
+<span class="fc" id="L71">        LocalDate today = LocalDate.now(clock);</span>
+<span class="fc" id="L72">        List&lt;OrderRow&gt; orders = repairOrderService.findOrders(null, null, null, null).stream()</span>
+<span class="fc" id="L73">                .map(DashboardService::toRow).toList();</span>
+<span class="fc" id="L74">        List&lt;AppointmentRow&gt; appointments = appointmentService.getAppointmentsForDay(today, null).stream()</span>
+<span class="fc" id="L75">                .map(DashboardService::toRow).toList();</span>
+<span class="fc" id="L76">        List&lt;PartRow&gt; lowStock = sparePartService.listParts(null, true).stream()</span>
+<span class="fc" id="L77">                .map(DashboardService::toRow).toList();</span>
+<span class="fc" id="L78">        List&lt;InvoiceRow&gt; invoices = invoiceService.listInvoices(true).stream()</span>
+<span class="fc" id="L79">                .map(DashboardService::toRow).toList();</span>
+<span class="fc" id="L80">        BigDecimal outstandingTotal = invoices.stream()</span>
+<span class="fc" id="L81">                .map(InvoiceRow::outstanding)</span>
+<span class="fc" id="L82">                .reduce(CostCalculator.ZERO, BigDecimal::add);</span>
+<span class="fc" id="L83">        return new DashboardView(today, customerRepository.count(), orders, appointments, lowStock, invoices,</span>
+                outstandingTotal);
+    }
+
+    static OrderRow toRow(RepairOrder order) {
+<span class="fc" id="L88">        return new OrderRow(order.getCode(), order.getVehicle().getLicensePlate(),</span>
+<span class="fc" id="L89">                order.getCustomer().getFullName(), order.getStatus().name(), order.getOpenedAt().format(DATE_TIME));</span>
+    }
+
+    static AppointmentRow toRow(Appointment appointment) {
+<span class="fc" id="L93">        return new AppointmentRow(appointment.getStartTime().format(TIME), appointment.getCustomer().getFullName(),</span>
+<span class="fc" id="L94">                appointment.getVehicle().getLicensePlate(), appointment.getMechanic().getFullName(),</span>
+<span class="fc" id="L95">                appointment.getType().name(), appointment.getStatus().name());</span>
+    }
+
+    static PartRow toRow(SparePart part) {
+<span class="fc" id="L99">        return new PartRow(part.getCode(), part.getName(), part.getAvailableQuantity(), part.getReorderLevel());</span>
+    }
+
+    static InvoiceRow toRow(Invoice invoice) {
+<span class="fc" id="L103">        return new InvoiceRow(invoice.getCode(), invoice.getRepairOrder().getCode(),</span>
+<span class="fc" id="L104">                invoice.getRepairOrder().getCustomer().getFullName(), invoice.getTotalAmount(),</span>
+<span class="fc" id="L105">                invoice.getOutstandingAmount(), invoice.getStatus().name());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

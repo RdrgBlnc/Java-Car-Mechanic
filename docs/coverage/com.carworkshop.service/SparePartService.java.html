@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SparePartService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Car Repair Workshop</a> &gt; <a href="index.source.html" class="el_package">com.carworkshop.service</a> &gt; <span class="el_source">SparePartService.java</span></div><h1>SparePartService.java</h1><pre class="source lang-java linenums">package com.carworkshop.service;
+
+import com.carworkshop.dto.request.SparePartRequest;
+import com.carworkshop.dto.request.SparePartUpdateRequest;
+import com.carworkshop.exception.DuplicateResourceException;
+import com.carworkshop.exception.InvalidRequestException;
+import com.carworkshop.exception.SparePartNotFoundException;
+import com.carworkshop.model.AppUser;
+import com.carworkshop.model.BusinessCode;
+import com.carworkshop.model.SparePart;
+import com.carworkshop.model.enums.UserRole;
+import com.carworkshop.repository.SparePartRepository;
+import com.carworkshop.security.AccessPolicy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * F5 spare-parts catalogue and stock.
+ * Reading: any signed-in user; changing the catalogue or the stock: PARTS_MANAGER or ADMIN.
+ * Reserving and using parts for repair jobs is done by {@link PartUsageService}.
+ *
+ * Every operation runs in a transaction, and SparePart has a {@code @Version}: if two users change
+ * the same part at the same moment, the second one gets a 409 and the stock never goes negative.
+ */
+@Service
+@Transactional
+public class SparePartService {
+
+<span class="fc" id="L35">    private static final Logger log = LoggerFactory.getLogger(SparePartService.class);</span>
+    static final String ENTITY_TYPE = &quot;SparePart&quot;;
+
+    private final SparePartRepository sparePartRepository;
+    private final AuditService auditService;
+    private final AccessPolicy accessPolicy;
+
+    public SparePartService(SparePartRepository sparePartRepository, AuditService auditService,
+<span class="fc" id="L43">                            AccessPolicy accessPolicy) {</span>
+<span class="fc" id="L44">        this.sparePartRepository = sparePartRepository;</span>
+<span class="fc" id="L45">        this.auditService = auditService;</span>
+<span class="fc" id="L46">        this.accessPolicy = accessPolicy;</span>
+<span class="fc" id="L47">    }</span>
+
+    public SparePart createPart(SparePartRequest request) {
+<span class="fc" id="L50">        AppUser user = requireStockManager();</span>
+<span class="fc" id="L51">        String partNumber = SparePart.normalizePartNumber(request.partNumber());</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        if (sparePartRepository.existsByPartNumber(partNumber)) {</span>
+<span class="fc" id="L53">            throw new DuplicateResourceException(&quot;Spare part&quot;, &quot;part number&quot;, partNumber);</span>
+        }
+<span class="fc" id="L55">        SparePart part = new SparePart(partNumber, request.name(), request.unitPrice(),</span>
+<span class="fc" id="L56">                request.initialStock(), request.reorderLevel());</span>
+<span class="fc" id="L57">        SparePart saved = sparePartRepository.save(part);</span>
+<span class="fc" id="L58">        saved.assignCode(BusinessCode.SPARE_PART.format(saved.getId()));</span>
+<span class="fc" id="L59">        auditService.recordCreation(ENTITY_TYPE, saved.getCode(), user.getUsername());</span>
+<span class="fc" id="L60">        warnIfLow(saved);</span>
+<span class="fc" id="L61">        return saved;</span>
+    }
+
+    /** Other services use this to load a part: it never returns null. */
+    @Transactional(readOnly = true)
+    public SparePart getPart(String code) {
+<span class="fc" id="L67">        return sparePartRepository.findByCode(code)</span>
+<span class="pc" id="L68">                .orElseThrow(() -&gt; new SparePartNotFoundException(code));</span>
+    }
+
+    /** A part that can still be put on a repair job. */
+    @Transactional(readOnly = true)
+    public SparePart getActivePart(String code) {
+<span class="fc" id="L74">        SparePart part = getPart(code);</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">        if (!part.isActive()) {</span>
+<span class="nc" id="L76">            throw new InvalidRequestException(&quot;Spare part &quot; + code + &quot; is no longer in the catalogue&quot;);</span>
+        }
+<span class="fc" id="L78">        return part;</span>
+    }
+
+    /** Active parts; optionally only those whose name contains {@code search}, or only the low-stock ones. */
+    @Transactional(readOnly = true)
+    public List&lt;SparePart&gt; listParts(String search, boolean lowStockOnly) {
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        if (lowStockOnly) {</span>
+<span class="fc" id="L85">            return sparePartRepository.findLowStock();</span>
+        }
+<span class="pc bpc" id="L87" title="3 of 4 branches missed.">        if (search != null &amp;&amp; !search.isBlank()) {</span>
+<span class="nc" id="L88">            return sparePartRepository.findByActiveTrueAndNameContainingIgnoreCaseOrderByNameAsc(search.trim());</span>
+        }
+<span class="fc" id="L90">        return sparePartRepository.findByActiveTrueOrderByNameAsc();</span>
+    }
+
+    /** Goods received from a supplier. */
+    public SparePart addStock(String code, int quantity) {
+<span class="fc" id="L95">        AppUser user = requireStockManager();</span>
+<span class="fc" id="L96">        SparePart part = getPart(code);</span>
+<span class="fc" id="L97">        int before = part.getStockQuantity();</span>
+<span class="fc" id="L98">        part.addStock(quantity);</span>
+<span class="fc" id="L99">        auditService.recordFieldChange(ENTITY_TYPE, code, &quot;stockQuantity&quot;, before, part.getStockQuantity(),</span>
+<span class="fc" id="L100">                user.getUsername());</span>
+<span class="fc" id="L101">        return part;</span>
+    }
+
+    /** Name, price and reorder level. A price change does not affect quotes or invoices already made. */
+    public SparePart updatePart(String code, SparePartUpdateRequest request) {
+<span class="fc" id="L106">        AppUser user = requireStockManager();</span>
+<span class="fc" id="L107">        SparePart part = getPart(code);</span>
+<span class="fc" id="L108">        Map&lt;String, Object&gt; before = snapshot(part);</span>
+<span class="fc" id="L109">        part.rename(request.name());</span>
+<span class="fc" id="L110">        part.changeUnitPrice(request.unitPrice());</span>
+<span class="fc" id="L111">        part.changeReorderLevel(request.reorderLevel());</span>
+<span class="fc" id="L112">        Map&lt;String, Object&gt; after = snapshot(part);</span>
+<span class="fc" id="L113">        before.forEach((field, oldValue) -&gt; {</span>
+<span class="fc" id="L114">            Object newValue = after.get(field);</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">            if (!AuditService.sameValue(oldValue, newValue)) {</span>
+<span class="fc" id="L116">                auditService.recordFieldChange(ENTITY_TYPE, code, field, oldValue, newValue, user.getUsername());</span>
+            }
+<span class="fc" id="L118">        });</span>
+<span class="fc" id="L119">        warnIfLow(part);</span>
+<span class="fc" id="L120">        return part;</span>
+    }
+
+    /** Removes the part from the catalogue; parts already on jobs keep their history. */
+    public SparePart deactivate(String code) {
+<span class="nc" id="L125">        AppUser user = requireStockManager();</span>
+<span class="nc" id="L126">        SparePart part = getPart(code);</span>
+<span class="nc bnc" id="L127" title="All 2 branches missed.">        if (part.isActive()) {</span>
+<span class="nc" id="L128">            part.deactivate();</span>
+<span class="nc" id="L129">            auditService.recordFieldChange(ENTITY_TYPE, code, &quot;active&quot;, true, false, user.getUsername());</span>
+        }
+<span class="nc" id="L131">        return part;</span>
+    }
+
+    /** Logged as a warning; the API also shows lowStock = true and GET /api/parts?lowStock=true lists them. */
+    void warnIfLow(SparePart part) {
+<span class="pc bpc" id="L136" title="1 of 4 branches missed.">        if (part.isActive() &amp;&amp; part.isLowStock()) {</span>
+<span class="fc" id="L137">            log.warn(&quot;Low stock: {} ({}) has {} available, reorder level {}&quot;, part.getCode(), part.getName(),</span>
+<span class="fc" id="L138">                    part.getAvailableQuantity(), part.getReorderLevel());</span>
+        }
+<span class="fc" id="L140">    }</span>
+
+    private AppUser requireStockManager() {
+<span class="fc" id="L143">        return accessPolicy.requireAnyRole(UserRole.PARTS_MANAGER, UserRole.ADMIN);</span>
+    }
+
+    private static Map&lt;String, Object&gt; snapshot(SparePart part) {
+<span class="fc" id="L147">        Map&lt;String, Object&gt; values = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L148">        values.put(&quot;name&quot;, part.getName());</span>
+<span class="fc" id="L149">        values.put(&quot;unitPrice&quot;, part.getUnitPrice());</span>
+<span class="fc" id="L150">        values.put(&quot;reorderLevel&quot;, part.getReorderLevel());</span>
+<span class="fc" id="L151">        return values;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
