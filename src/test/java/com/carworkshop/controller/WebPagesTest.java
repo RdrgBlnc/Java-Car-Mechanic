@@ -76,20 +76,26 @@ class WebPagesTest {
         pageShows("/audit", "admin1", "Audit log", "RepairOrder RO-1001");
         pageShows("/audit?order=RO-1002", "finance1", "INV-0001");
 
-        // Not signed in, or the wrong role: an error page (not JSON) that explains why
+        // Not signed in: sent to the sign-in page. Signed in with the wrong role: a 403 error page (not JSON)
         mockMvc.perform(get("/audit"))
-                .andExpect(status().isForbidden())
-                .andExpect(content().string(containsString("Sign in")));
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
         mockMvc.perform(get("/mechanic-pay").sessionAttr(HeaderUserContext.SESSION_USER, "reception1"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(content().string(containsString("not allowed")));
     }
 
     @Test
-    void customerDataPagesRequireSignIn() throws Exception {
-        mockMvc.perform(get("/"))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(get("/customers"))
-                .andExpect(status().isForbidden());
+    void pagesWithoutSignIn_redirectToTheSignInPageWithAMessage() throws Exception {
+        for (String page : new String[] {"/", "/dashboard", "/customers", "/customers/CUS-0001", "/appointments",
+                "/repair-orders", "/repair-orders/RO-1001", "/parts", "/invoices", "/mechanics"}) {
+            mockMvc.perform(get(page))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/login"))
+                    .andExpect(flash().attribute("error", "Please sign in to continue"));
+        }
+        mockMvc.perform(get("/login"))
+                .andExpect(status().isOk());
     }
 
     @Test
